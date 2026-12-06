@@ -1,0 +1,381 @@
+/* UI framework: interactive parameter controls, formula references, calculator page, challenge mode. */
+(function (EC) {
+  'use strict';
+  EC.modules = [];
+  EC.register = m => EC.modules.push(m);
+  EC.mod = id => EC.modules.find(m => m.id === id);
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  EC.$ = $; EC.$$ = $$;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  EC.esc = esc;
+
+  /* ---------------- standard data (formulas / figures / tables) ---------------- */
+  EC.DB = function () { return window.EC2 || { eq: [], fig: [], tab: [], chapters: [] }; };
+  EC.find = function (kind, n) { return (EC.DB()[kind] || []).find(e => e.n === String(n)); };
+  EC.imgSrc = p => 'assets/' + p;
+  const KIND = { eq: 'Formula', fig: 'Figure', tab: 'Table' };
+
+  // inline chip, e.g. EC.eq('8.27') → clickable "(8.27)"
+  EC.ref = (kind, n, label) => `<button class="chip chip-${kind}" data-ref="${kind}:${n}">${label || (kind === 'eq' ? '(' + n + ')' : KIND[kind] + ' ' + n)}</button>`;
+  EC.eq = n => EC.ref('eq', n);
+  EC.fig = n => EC.ref('fig', n);
+  EC.tab = n => EC.ref('tab', n);
+
+  // block image for learning pages: {{eq:8.27}} {{fig:8.2}} {{tab:9.3}}
+  EC.block = function (kind, n, compact) {
+    const e = EC.find(kind, n);
+    if (!e) return `<div class="miss">${KIND[kind]} ${esc(n)} not found</div>`;
+    const src = kind === 'eq' ? e.img : (e.imgs && e.imgs[0] && e.imgs[0].src);
+    const w = kind === 'eq' ? Math.min(e.w * 0.75, 640) : null;
+    const cap = kind === 'eq' ? `Formula (${e.n}) · ${e.cl} ${esc(e.ct || '')}` : `${KIND[kind]} ${e.n} — ${esc(e.t || '')} · ${e.cl}`;
+    return `<figure class="blk blk-${kind}${compact ? ' compact' : ''}" data-ref="${kind}:${n}">
+      <div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt="${KIND[kind]} ${e.n}" ${w ? `style="width:${w}px"` : ''}></div>
+      <figcaption>${cap}</figcaption></figure>`;
+  };
+  EC.expand = html => String(html).replace(/\{\{(eq|fig|tab):([^}]+)\}\}/g, (m, k, n) => EC.block(k, n.trim()))
+                                   .replace(/\[\[(eq|fig|tab):([^\]]+)\]\]/g, (m, k, n) => EC.ref(k, n.trim()));
+
+  /* ---------------- modal viewer for references ---------------- */
+  EC.showRef = function (kind, n) {
+    const e = EC.find(kind, n);
+    if (!e) return;
+    const list = EC.DB()[kind];
+    const idx = list.indexOf(e);
+    const imgs = kind === 'eq' ? [{ src: e.img }] : (e.imgs || []);
+    const m = $('#modal');
+    m.innerHTML = `<div class="modal-card" role="dialog">
+      <div class="modal-head">
+        <div><div class="mk">${KIND[kind]} ${e.n}${e.ndp ? ' <span class="ndp">NDP</span>' : ''}</div>
+        <div class="mt">${esc(e.t || e.ct || '')}</div>
+        <div class="mm">Clause ${e.cl}${e.pa ? '(' + e.pa + ')' : ''} · ${esc(e.ct || '')} · p. ${e.p}</div></div>
+        <button class="x" data-close>✕</button></div>
+      ${e.lead ? `<p class="lead">${esc(e.lead)}</p>` : ''}
+      <div class="modal-imgs">${imgs.map(i => `<div class="paper"><img src="${EC.imgSrc(i.src)}"></div>`).join('')}</div>
+      <div class="modal-nav">
+        <button class="btn" data-go="${idx - 1}" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
+        <span class="muted">${idx + 1} / ${list.length}</span>
+        <button class="btn" data-go="${idx + 1}" ${idx >= list.length - 1 ? 'disabled' : ''}>Next ›</button>
+      </div></div>`;
+    m.hidden = false;
+    m.onclick = ev => {
+      if (ev.target === m || ev.target.closest('[data-close]')) { m.hidden = true; return; }
+      const g = ev.target.closest('[data-go]');
+      if (g) { const t = list[+g.dataset.go]; if (t) EC.showRef(kind, t.n); }
+    };
+  };
+  document.addEventListener('click', ev => {
+    const r = ev.target.closest('[data-ref]');
+    if (r && !r.closest('.modal-card')) { const [k, n] = r.dataset.ref.split(':'); EC.showRef(k, n); }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('#modal').hidden = true; });
+
+  /* ---------------- parameter controls ---------------- */
+  const decimals = st => { const s = String(st); return s.includes('.') ? s.split('.')[1].length : 0; };
+  const snap = (v, p) => { const d = decimals(p.step); v = Math.round(v / p.step) * p.step; v = EC.clamp(v, p.min, p.max); return +v.toFixed(d); };
+
+  function numControl(p, state, onChange) {
+    const el = document.createElement('div');
+    el.className = 'prm';
+    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
+      <div class="prm-ctl">
+        <button class="pm" data-d="-1" aria-label="decrease">−</button>
+        <div class="val" title="Drag left/right, tap to type"><span class="num"></span><span class="unit">${p.unit || ''}</span><span class="grip">⇆</span></div>
+        <button class="pm" data-d="1" aria-label="increase">+</button>
+      </div>
+      <input type="range" min="${p.min}" max="${p.max}" step="${p.step}">
+      ${p.help ? `<div class="help">${p.help}</div>` : ''}`;
+    const num = $('.num', el), range = $('input', el), val = $('.val', el);
+    const show = () => { num.textContent = (+state[p.k]).toFixed(decimals(p.step)); range.value = state[p.k]; };
+    const set = v => { v = snap(v, p); if (v !== state[p.k]) { state[p.k] = v; show(); onChange(p.k); } };
+    show();
+    el._refresh = show;
+    range.addEventListener('input', () => set(+range.value));
+    // press-and-hold steppers with acceleration
+    $$('.pm', el).forEach(b => {
+      let t1, t2, n = 0;
+      const stop = () => { clearTimeout(t1); clearInterval(t2); n = 0; b.classList.remove('held'); };
+      b.addEventListener('pointerdown', ev => {
+        ev.preventDefault(); b.classList.add('held');
+        const d = +b.dataset.d; set(state[p.k] + d * p.step);
+        t1 = setTimeout(() => { t2 = setInterval(() => { n++; const mult = n > 30 ? 10 : n > 12 ? 4 : 1; set(state[p.k] + d * p.step * mult); }, 70); }, 380);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => b.addEventListener(e, stop));
+    });
+    // drag-to-scrub on the value
+    let sx = null, v0 = 0, moved = false;
+    val.addEventListener('pointerdown', ev => { sx = ev.clientX; v0 = state[p.k]; moved = false; val.setPointerCapture(ev.pointerId); val.classList.add('scrub'); });
+    val.addEventListener('pointermove', ev => {
+      if (sx == null) return;
+      const dx = ev.clientX - sx;
+      if (Math.abs(dx) > 4) moved = true;
+      if (!moved) return;
+      const px = p.px || 7; // pixels per step
+      const steps = Math.sign(dx) * Math.pow(Math.abs(dx) / px, 1.25);
+      set(v0 + Math.round(steps) * p.step);
+    });
+    const end = ev => {
+      if (sx == null) return; sx = null; val.classList.remove('scrub');
+      if (!moved) edit();
+    };
+    val.addEventListener('pointerup', end); val.addEventListener('pointercancel', () => { sx = null; val.classList.remove('scrub'); });
+    val.addEventListener('wheel', ev => { ev.preventDefault(); set(state[p.k] - Math.sign(ev.deltaY) * p.step); }, { passive: false });
+    function edit() {
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.inputMode = 'decimal'; inp.step = 'any'; inp.value = state[p.k]; inp.className = 'edit';
+      num.replaceWith(inp); inp.focus(); inp.select();
+      const done = () => { const v = parseFloat(inp.value); inp.replaceWith(num); if (isFinite(v)) set(v); else show(); };
+      inp.addEventListener('blur', done); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+    }
+    return el;
+  }
+
+  function selControl(p, state, onChange) {
+    const el = document.createElement('div');
+    el.className = 'prm sel';
+    const opts = p.options.map(o => (typeof o === 'object' ? o : { v: o, t: String(o) }));
+    const chips = opts.length <= (p.chipsMax || 5);
+    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
+      ${chips ? `<div class="seg">${opts.map(o => `<button data-v="${esc(o.v)}">${o.t}</button>`).join('')}</div>`
+              : `<div class="prm-ctl"><button class="pm" data-d="-1">‹</button><select>${opts.map(o => `<option value="${esc(o.v)}">${o.t}</option>`).join('')}</select><button class="pm" data-d="1">›</button></div>`}
+      ${p.help ? `<div class="help">${p.help}</div>` : ''}`;
+    const vals = opts.map(o => String(o.v));
+    const cast = v => (typeof opts[0].v === 'number' ? +v : v);
+    const show = () => {
+      if (chips) $$('.seg button', el).forEach(b => b.classList.toggle('on', b.dataset.v === String(state[p.k])));
+      else $('select', el).value = String(state[p.k]);
+    };
+    const set = v => { v = cast(v); if (v !== state[p.k]) { state[p.k] = v; show(); onChange(p.k); } };
+    if (chips) $$('.seg button', el).forEach(b => b.addEventListener('click', () => set(b.dataset.v)));
+    else {
+      $('select', el).addEventListener('change', e => set(e.target.value));
+      $$('.pm', el).forEach(b => b.addEventListener('click', () => {
+        const i = vals.indexOf(String(state[p.k])) + +b.dataset.d;
+        if (i >= 0 && i < vals.length) set(vals[i]);
+      }));
+    }
+    show(); el._refresh = show;
+    return el;
+  }
+
+  /* ---------------- calculator page ---------------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('ec2app:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('ec2app:' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  EC.store = store;
+
+  const defaults = m => { const s = {}; m.params.forEach(p => { if (!p.section) s[p.k] = p.v; }); return s; };
+
+  EC.renderCalc = function (root, m, tab) {
+    let state = Object.assign(defaults(m), store.get('state:' + m.id, {}));
+    // drop unknown/invalid saved keys
+    m.params.forEach(p => { if (p.section) return; if (p.type === 'select') { if (!p.options.some(o => String(typeof o === 'object' ? o.v : o) === String(state[p.k]))) state[p.k] = p.v; } else if (!isFinite(state[p.k])) state[p.k] = p.v; });
+    let quiz = null; // {answers:{}, revealed:false}
+    tab = tab || 'calc';
+    root.innerHTML = `
+      <div class="page-head">
+        <div><div class="crumb">${esc(m.group)}</div><h1>${m.title}</h1><p class="sub">${m.desc || ''}</p></div>
+        <div class="tabs">
+          <button data-tab="calc">Calculate</button>
+          <button data-tab="learn">Learn the method</button>
+        </div>
+      </div>
+      <div class="calc-wrap" data-pane="calc">
+        <aside class="params">
+          <div class="params-head"><b>Inputs</b>
+            <div class="row-btns"><button class="btn sm" data-act="reset">Reset</button><button class="btn sm acc" data-act="quiz">🎯 Challenge</button></div>
+          </div>
+          <div class="hint">Drag a value ⇆ · hold ± · tap to type</div>
+          <div class="plist"></div>
+        </aside>
+        <section class="out">
+          <div class="quizbar" hidden></div>
+          <div class="card fig"><div class="svgbox"></div></div>
+          <div class="grid2">
+            <div class="card"><h3>Key results</h3><div class="results"></div></div>
+            <div class="card"><h3>Checks</h3><div class="checks"></div></div>
+          </div>
+          <div class="card notes-card" hidden><div class="notes"></div></div>
+          <div class="card"><h3>Step-by-step <label class="tog"><input type="checkbox" class="showimg"> show formula images</label></h3><ol class="steps"></ol></div>
+        </section>
+      </div>
+      <div class="learn" data-pane="learn" hidden></div>`;
+    const plist = $('.plist', root);
+    const controls = [];
+    m.params.forEach(p => {
+      if (p.section) { const h = document.createElement('div'); h.className = 'psec'; h.textContent = p.section; plist.appendChild(h); return; }
+      const c = p.type === 'select' ? selControl(p, state, changed) : numControl(p, state, changed);
+      c.dataset.k = p.k; controls.push(c); plist.appendChild(c);
+    });
+    const showImg = $('.showimg', root);
+    showImg.checked = store.get('showimg', true);
+    showImg.addEventListener('change', () => { store.set('showimg', showImg.checked); update(); });
+
+    function visibility() {
+      controls.forEach(c => { const p = m.params.find(q => q.k === c.dataset.k); c.hidden = p.when ? !p.when(state) : false; });
+    }
+    let raf = 0;
+    function changed() { store.set('state:' + m.id, state); if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); }
+
+    function update() {
+      visibility();
+      let r;
+      try { r = m.compute(Object.assign({}, state)); }
+      catch (err) { console.error(err); r = { out: [], checks: [], steps: [{ h: 'Error', html: esc(err.message) }] }; }
+      $('.svgbox', root).innerHTML = r.svg || '';
+      const hide = quiz && !quiz.revealed;
+      $('.results', root).innerHTML = (r.out || []).map(o => {
+        const isQ = hide && o.q;
+        return `<div class="res ${o.st || ''} ${o.big ? 'big' : ''}">
+          <span class="rl">${o.l}${o.ref ? ' ' + EC.expand(o.ref) : ''}</span>
+          ${isQ ? `<span class="qa"><input inputmode="decimal" data-q="${esc(o.l)}" placeholder="your answer" value="${esc((quiz.answers[o.l]) || '')}"><span class="u">${o.u || ''}</span><span class="qmark"></span></span>`
+                : `<span class="rv">${typeof o.v === 'number' ? EC.f(o.v, o.dp) : o.v}<span class="u">${o.u || ''}</span></span>`}
+        </div>`;
+      }).join('');
+      $$('.results input[data-q]', root).forEach(inp => inp.addEventListener('input', () => { quiz.answers[inp.dataset.q] = inp.value; }));
+      $('.checks', root).innerHTML = (r.checks || []).map(c => {
+        if (hide) return `<div class="chk"><div class="chk-l">${c.l}</div><div class="bar"><i style="width:0"></i></div><div class="chk-v">?</div></div>`;
+        const u = c.u; const ok = c.ok != null ? c.ok : u <= 1.0001;
+        const pct = Math.min(100, Math.max(0, (u || 0) * 100));
+        return `<div class="chk ${ok ? 'ok' : 'bad'}"><div class="chk-l">${c.l}${c.ref ? ' ' + EC.expand(c.ref) : ''}</div>
+          <div class="bar"><i style="width:${pct}%"></i>${u != null ? '<b class="one"></b>' : ''}</div>
+          <div class="chk-v">${c.txt || (u != null ? 'η = ' + EC.f(u, 2) : '')} ${ok ? '✓' : '✗'}</div></div>`;
+      }).join('') || '<p class="muted">—</p>';
+      const nc = $('.notes-card', root);
+      nc.hidden = !(r.notes && r.notes.length);
+      $('.notes', root).innerHTML = (r.notes || []).map(n => `<p>${EC.expand(n)}</p>`).join('');
+      const si = showImg.checked;
+      $('.steps', root).innerHTML = hide ? '<li class="muted">Steps hidden during the challenge — solve it by hand, enter your answers above, then press <b>Check</b> or <b>Reveal</b>.</li>'
+        : (r.steps || []).map(s => {
+          const eqs = s.eq ? [].concat(s.eq) : [];
+          return `<li><div class="st-h">${s.h}${eqs.length ? ' <span class="eqs">' + eqs.map(n => EC.eq(n)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
+            ${si && eqs.length ? `<div class="st-imgs">${eqs.map(n => { const e = EC.find('eq', n); return e ? `<div class="paper mini" data-ref="eq:${n}"><img loading="lazy" src="${EC.imgSrc(e.img)}" style="width:${Math.min(e.w * 0.6, 520)}px"></div>` : ''; }).join('')}</div>` : ''}
+            <div class="st-b">${EC.expand(s.html || '')}</div></li>`;
+        }).join('');
+      root._last = r;
+    }
+
+    // quiz / challenge mode
+    const qb = $('.quizbar', root);
+    function startQuiz() {
+      m.params.forEach(p => {
+        if (p.section || p.fixed) return;
+        if (p.type === 'select') { if (p.quiz !== false) { const o = p.options; const pick = o[Math.floor(Math.random() * o.length)]; state[p.k] = typeof pick === 'object' ? pick.v : pick; } return; }
+        const [a, b] = p.quiz || [p.min, p.max];
+        state[p.k] = snap(a + Math.random() * (b - a), p);
+      });
+      if (m.quizFix) m.quizFix(state);
+      controls.forEach(c => c._refresh());
+      quiz = { answers: {}, revealed: false };
+      qb.hidden = false;
+      qb.innerHTML = `<b>🎯 Challenge</b> — new random case. Work out the highlighted results by hand (use the Learn tab), type them in, then check.
+        <span class="row-btns"><button class="btn sm acc" data-q="check">Check</button><button class="btn sm" data-q="reveal">Reveal</button><button class="btn sm" data-q="new">New case</button><button class="btn sm" data-q="exit">Exit</button></span><div class="qres"></div>`;
+      update();
+      if (window.innerWidth < 1000) qb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    qb.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-q]'); if (!b) return;
+      const a = b.dataset.q;
+      if (a === 'new') startQuiz();
+      if (a === 'exit') { quiz = null; qb.hidden = true; update(); }
+      if (a === 'reveal') { quiz.revealed = true; update(); }
+      if (a === 'check') {
+        const r = root._last; let good = 0, tot = 0;
+        (r.out || []).filter(o => o.q && typeof o.v === 'number').forEach(o => {
+          tot++;
+          const inp = $(`.results input[data-q="${CSS.escape(o.l)}"]`, root);
+          const ans = parseFloat(String(quiz.answers[o.l] || '').replace(',', '.'));
+          const tol = o.tol || 0.03;
+          const ok = isFinite(ans) && Math.abs(ans - o.v) <= Math.max(tol * Math.abs(o.v), Math.pow(10, -(o.dp || 2)));
+          if (ok) good++;
+          if (inp) { const mk = inp.parentElement.querySelector('.qmark'); mk.textContent = ok ? '✓' : '✗ ' + EC.f(o.v, o.dp); mk.className = 'qmark ' + (ok ? 'good' : 'bad'); }
+        });
+        $('.qres', qb).innerHTML = `Score: <b>${good} / ${tot}</b> ${good === tot ? '— excellent! 🎉' : '(tolerance ±3%)'}`;
+        const st = store.get('quizstats', {}); st[m.id] = st[m.id] || { tries: 0, good: 0, tot: 0 }; st[m.id].tries++; st[m.id].good += good; st[m.id].tot += tot; store.set('quizstats', st);
+      }
+    });
+    $('.params', root).addEventListener('click', ev => {
+      const b = ev.target.closest('[data-act]'); if (!b) return;
+      if (b.dataset.act === 'reset') { state = Object.assign(state, defaults(m)); controls.forEach(c => c._refresh()); quiz = null; qb.hidden = true; changed(); }
+      if (b.dataset.act === 'quiz') startQuiz();
+    });
+
+    // tabs
+    const learn = $('.learn', root);
+    const setTab = t => {
+      $$('.tabs button', root).forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+      $('[data-pane=calc]', root).hidden = t !== 'calc';
+      learn.hidden = t !== 'learn';
+      if (t === 'learn' && !learn.innerHTML) learn.innerHTML = `<article class="prose">${EC.expand(m.learn || '<p>No notes.</p>')}</article>`;
+    };
+    $$('.tabs button', root).forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); history.replaceState(null, '', '#/calc/' + m.id + (b.dataset.tab === 'learn' ? '/learn' : '')); }));
+    setTab(tab);
+    update();
+  };
+
+  /* ---------------- SVG helpers ---------------- */
+  // allow <sub>/<sup> and <tspan class="sub"> inside SVG text
+  EC.svgFix = s => String(s)
+    .replace(/<sub>|<tspan class="sub">/g, '<tspan baseline-shift="sub" font-size="75%">').replace(/<\/sub>/g, '</tspan>')
+    .replace(/<sup>/g, '<tspan baseline-shift="super" font-size="75%">').replace(/<\/sup>/g, '</tspan>');
+  EC.svg = {
+    wrap: (w, h, body, cls) => EC.svgFix(`<svg class="dg ${cls || ''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${body}</svg>`),
+    t: (x, y, s, o) => `<text x="${x}" y="${y}" ${o || ''}>${s}</text>`,
+    line: (x1, y1, x2, y2, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c || 'ln'}"/>`,
+    dimH: (x1, x2, y, label) => `<g class="dim"><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/><line x1="${x1}" y1="${y - 5}" x2="${x1}" y2="${y + 5}"/><line x1="${x2}" y1="${y - 5}" x2="${x2}" y2="${y + 5}"/><text x="${(x1 + x2) / 2}" y="${y - 6}" text-anchor="middle">${label}</text></g>`,
+    dimV: (x, y1, y2, label, left) => `<g class="dim"><line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/><line x1="${x - 5}" y1="${y1}" x2="${x + 5}" y2="${y1}"/><line x1="${x - 5}" y1="${y2}" x2="${x + 5}" y2="${y2}"/><text x="${left ? x - 8 : x + 8}" y="${(y1 + y2) / 2 + 4}" text-anchor="${left ? 'end' : 'start'}">${label}</text></g>`,
+    bar: (x, y, r, cls) => `<circle cx="${x}" cy="${y}" r="${Math.max(r, 2.2)}" class="${cls || 'rb'}"/>`
+  };
+
+  /* Standard cross-section + strain + stress drawing for bending modules.
+     o: {b,h,bw,hf, layers:[{y,n,phi}], x, xsb, eps:[{y,e}], title} */
+  EC.drawBending = function (o) {
+    const S = EC.svg, W = 560, H = 300, pad = 34;
+    const hh = H - 2 * pad, sc = Math.min(hh / o.h, 200 / Math.max(o.b, 1));
+    const bw = o.bw || o.b, ox = 30 + (200 - o.b * sc) / 2 + 10, oy = pad;
+    let g = '';
+    // concrete outline (T or rect)
+    if (o.hf && o.bw && o.bw < o.b) {
+      const fx = ox, wx = ox + (o.b - bw) / 2 * sc;
+      g += `<path class="conc" d="M${fx},${oy} h${o.b * sc} v${o.hf * sc} h${-(o.b - bw) / 2 * sc} V${oy + o.h * sc} h${-bw * sc} V${oy + o.hf * sc} h${-(o.b - bw) / 2 * sc} Z"/>`;
+    } else g += `<rect class="conc" x="${ox}" y="${oy}" width="${o.b * sc}" height="${o.h * sc}"/>`;
+    // compression block hatch
+    if (o.xsb != null) {
+      const bb = o.hf && o.xsb > o.hf ? null : o.b;
+      if (bb) g += `<rect class="cz" x="${ox}" y="${oy}" width="${o.b * sc}" height="${Math.min(o.xsb, o.h) * sc}"/>`;
+      else { g += `<rect class="cz" x="${ox}" y="${oy}" width="${o.b * sc}" height="${o.hf * sc}"/><rect class="cz" x="${ox + (o.b - bw) / 2 * sc}" y="${oy + o.hf * sc}" width="${bw * sc}" height="${(Math.min(o.xsb, o.h) - o.hf) * sc}"/>`; }
+    }
+    // bars
+    (o.layers || []).forEach(L => {
+      const n = Math.max(1, L.n), wid = (L.w || bw) - 2 * (L.edge || 40);
+      const x0 = ox + ((o.b - (L.w || bw)) / 2 + (L.edge || 40)) * sc;
+      for (let i = 0; i < n; i++) { const xx = n === 1 ? x0 + wid * sc / 2 : x0 + i * wid * sc / (n - 1); g += S.bar(xx, oy + L.y * sc, L.phi / 2 * sc, L.cls); }
+    });
+    // NA
+    if (o.x != null && o.x < o.h) g += `<line class="na" x1="${ox - 12}" y1="${oy + o.x * sc}" x2="${ox + o.b * sc + 12}" y2="${oy + o.x * sc}"/>` + S.t(ox + o.b * sc + 14, oy + o.x * sc + 4, 'NA', 'class="sm"');
+    g += S.dimH(ox, ox + o.b * sc, oy - 10, 'b = ' + Math.round(o.b));
+    g += S.dimV(ox - 14, oy, oy + o.h * sc, 'h = ' + Math.round(o.h), true);
+    // strain diagram
+    if (o.strain) {
+      const sx = 330, sw = 90, es = o.strain;
+      const mx = Math.max(Math.abs(es.top), Math.abs(es.bot), 0.001);
+      const k = sw / 2 / mx, cx = sx + sw / 2;
+      g += S.line(cx, oy, cx, oy + o.h * sc, 'ax');
+      g += `<polygon class="strain" points="${cx},${oy} ${cx + es.top * k},${oy} ${cx + es.bot * k},${oy + o.h * sc} ${cx},${oy + o.h * sc}"/>`;
+      g += S.t(cx + es.top * k, oy - 4, (es.top * 1000).toFixed(2) + '‰', 'text-anchor="middle" class="sm"');
+      (es.marks || []).forEach(mk => { g += `<circle cx="${cx + mk.e * k}" cy="${oy + mk.y * sc}" r="3" class="mk"/>` + S.t(cx + mk.e * k + (mk.e < 0 ? -6 : 6), oy + mk.y * sc + 4, (mk.e * 1000).toFixed(2) + '‰', `class="sm" text-anchor="${mk.e < 0 ? 'end' : 'start'}"`); });
+      g += S.t(cx, H - 6, 'strain ε', 'text-anchor="middle" class="cap"');
+    }
+    // stress / forces
+    if (o.forces) {
+      const fx = 470, fo = o.forces;
+      if (fo.Fc) { const yy = oy + fo.yc * sc; g += `<rect class="cz" x="${fx}" y="${oy}" width="40" height="${Math.min(o.xsb || 0, o.h) * sc}"/>` + `<line class="arrow c" x1="${fx + 80}" y1="${yy}" x2="${fx + 44}" y2="${yy}" marker-end="url(#ah)"/>` + S.t(fx + 82, yy + 4, 'F<tspan class="sub">c</tspan> ' + Math.round(fo.Fc / 1000) + ' kN', 'class="sm"'); }
+      (fo.T || []).forEach(t => { const yy = oy + t.y * sc; g += `<line class="arrow ${t.F < 0 ? 't' : 'c'}" x1="${t.F < 0 ? fx + 4 : fx + 80}" y1="${yy}" x2="${t.F < 0 ? fx + 40 : fx + 44}" y2="${yy}" marker-end="url(#ah)"/>` + S.t(fx + 82, yy + 4, Math.round(Math.abs(t.F) / 1000) + ' kN', 'class="sm"'); });
+      g += S.t(fx + 40, H - 6, 'forces', 'text-anchor="middle" class="cap"');
+    }
+    const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahd"/></marker></defs>`;
+    return S.wrap(W + 70, H, defs + g);
+  };
+})(window.EC);

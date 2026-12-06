@@ -1,0 +1,54 @@
+/* Service worker: offline cache. Bump VERSION when app files change. */
+const VERSION = 'ec2-v3';
+const CORE = 'core-' + VERSION;
+const IMG = 'img-v1'; // images rarely change: separate, long-lived cache
+const CORE_FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css',
+  'assets/data.js', 'assets/hebrew-guide.html',
+  'js/core.js', 'js/ui.js', 'js/study.js', 'js/app.js',
+  'js/calcs/basics.js', 'js/calcs/beams.js', 'js/calcs/slabs.js', 'js/calcs/columns.js', 'js/calcs/foundations.js', 'js/calcs/sls_detailing.js',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CORE).then(c => c.addAll(CORE_FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CORE && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/assets/img/')) {
+    // cache-first for images
+    e.respondWith(caches.open(IMG).then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
+  // core: network-first (fresh when online), fall back to cache offline
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => { if (res.ok) caches.open(CORE).then(c => c.put(e.request, res.clone())); return res; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+});
+self.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.type !== 'cacheAll') return;
+  const src = e.source;
+  e.waitUntil((async () => {
+    const c = await caches.open(IMG);
+    let done = 0, failed = 0;
+    const urls = d.urls || [], total = urls.length;
+    const queue = urls.slice();
+    async function worker() {
+      while (queue.length) {
+        const u = queue.shift();
+        try {
+          const req = new Request(u);
+          if (!(await c.match(req))) { const res = await fetch(req); if (res.ok) await c.put(req, res); else failed++; }
+        } catch (err) { failed++; }
+        done++;
+        if (done % 20 === 0 || done === total) src && src.postMessage({ type: 'progress', done, total });
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    src && src.postMessage({ type: 'cached', failed });
+  })());
+});
