@@ -50,7 +50,7 @@
         (!q || strip(e.title + ' ' + e.clause + ' ' + e.n + ' ' + e.sec + ' ' + (e.given || '')).toLowerCase().includes(q)));
       let html = '', lastB = '', lastS = '';
       L.forEach(e => {
-        if (e.book !== lastB) { lastB = e.book; lastS = ''; const B = EC.BOOKS[e.book]; html += `<h2 class="grp">${B.title}<small>${B.sub}</small></h2>`; }
+        if (e.book !== lastB) { if (lastS) html += '</div>'; lastB = e.book; lastS = ''; const B = EC.BOOKS[e.book]; html += `<h2 class="grp">${B.title}<small>${B.sub}</small></h2>`; }
         if (e.sec !== lastS) { if (lastS) html += '</div>'; lastS = e.sec; html += `<h3 class="ex-sec">${esc(e.sec)}</h3><div class="tiles ex-tiles">`; }
         const s = status(e);
         html += `<a class="tile ex-tile" href="#/ex/${encodeURIComponent(e.id)}">
