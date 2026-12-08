@@ -142,6 +142,7 @@ main{padding:18px 22px 90px;min-width:0}
 .st-h{font-weight:700;margin-bottom:3px}
 .st-b{font-size:14.5px;font-variant-numeric:tabular-nums;line-height:1.7}
 .st-imgs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.mini{cursor:pointer}
 .paper.mini{cursor:pointer;padding:3px 6px;border:1px solid var(--line)}
 .tog{float:right;font-weight:400;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .tog input{width:18px;height:18px}
@@ -369,3 +370,16 @@ h2.grp small{display:block;text-transform:none;letter-spacing:0;font-size:12.5px
 .mi-tile .mi-calc{color:var(--muted)}
 .mi-ctl{display:grid;gap:8px;margin:8px 0;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .mi-ctl .prm.free{margin:0}
+
+/* ---------- formulas in LaTeX (KaTeX) ---------- */
+.eqx{position:relative}
+.eqtex{overflow-x:auto;overflow-y:hidden;padding:8px 6px 4px;font-size:1.08em;-webkit-overflow-scrolling:touch}
+.eqtex .katex-display{margin:.2em 0;text-align:left}
+.eqtex .katex-display>.katex{text-align:left}
+.lcard .eqtex{font-size:.98em}
+.modal-imgs .eqtex,.paper.big+.eqtex{font-size:1.25em}
+.eq-img-btn{font-size:12px;border:1px solid var(--line);background:var(--chip);color:var(--muted);border-radius:999px;padding:3px 10px;cursor:pointer;margin:2px 0 4px}
+.eq-img-btn.on{color:var(--acc);border-color:var(--acc)}
+.eq-orig{margin-top:4px}
+.fc .eqtex,.modal-imgs .eqtex{font-size:1.3em}
+.st-imgs .mini{border:1px solid var(--line);border-radius:8px;padding:0 6px;margin:4px 0}

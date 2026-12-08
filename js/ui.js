@@ -23,6 +23,20 @@
   EC.fig = n => EC.ref('fig', n);
   EC.tab = n => EC.ref('tab', n);
 
+  // LaTeX rendering of a formula (KaTeX), with a button that reveals the original image
+  const texCache = {};
+  EC.texHTML = function (n) {
+    const t = window.EC_TEX && window.EC_TEX[n];
+    if (!t || !window.katex) return null;
+    if (!(n in texCache)) { try { texCache[n] = katex.renderToString(t, { displayMode: true, throwOnError: false, strict: 'ignore', output: 'html' }); } catch (err) { texCache[n] = null; } }
+    return texCache[n];
+  };
+  EC.eqHTML = function (e, imgStyle, big) {
+    const tx = EC.texHTML(e.n), img = `<div class="paper${big ? ' big' : ''}"><img loading="lazy" src="${EC.imgSrc(e.img)}" alt="Formula ${e.n}"${imgStyle ? ` style="${imgStyle}"` : ''}></div>`;
+    if (!tx) return img;
+    return `<div class="eqx"><div class="eqtex">${tx}</div><button class="eq-img-btn" data-eqimg title="Show the formula as printed in the standard">🖼 Original</button><div class="eq-orig" hidden>${img}</div></div>`;
+  };
+
   // block image for learning pages: {{eq:8.27}} {{fig:8.2}} {{tab:9.3}}
   EC.block = function (kind, n, compact) {
     const e = EC.find(kind, n);
@@ -31,7 +45,7 @@
     const w = kind === 'eq' ? Math.min(e.w * 0.75, 640) : null;
     const cap = kind === 'eq' ? `Formula (${e.n}) · ${e.cl} ${esc(e.ct || '')}` : `${KIND[kind]} ${e.n} — ${esc(e.t || '')} · ${e.cl}`;
     return `<figure class="blk blk-${kind}${compact ? ' compact' : ''}" data-ref="${kind}:${n}">
-      <div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt="${KIND[kind]} ${e.n}" ${w ? `style="width:${w}px"` : ''}></div>
+      ${kind === 'eq' ? EC.eqHTML(e, `width:${w}px`) : `<div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt="${KIND[kind]} ${e.n}"></div>`}
       <figcaption>${cap}</figcaption></figure>`;
   };
   EC.expand = html => String(html).replace(/\{\{(eq|fig|tab):([^}]+)\}\}/g, (m, k, n) => EC.block(k, n.trim()))
@@ -52,7 +66,7 @@
         <div class="mm">Clause ${e.cl}${e.pa ? '(' + e.pa + ')' : ''} · ${esc(e.ct || '')} · p. ${e.p}</div></div>
         <button class="x" data-close>✕</button></div>
       ${e.lead ? `<p class="lead">${esc(e.lead)}</p>` : ''}
-      <div class="modal-imgs">${imgs.map(i => `<div class="paper"><img src="${EC.imgSrc(i.src)}"></div>`).join('')}</div>
+      <div class="modal-imgs">${kind === 'eq' ? EC.eqHTML(e, '', true) : imgs.map(i => `<div class="paper"><img src="${EC.imgSrc(i.src)}"></div>`).join('')}</div>
       <div class="modal-nav">
         <button class="btn" data-go="${idx - 1}" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
         <span class="muted">${idx + 1} / ${list.length}</span>
@@ -66,6 +80,8 @@
     };
   };
   document.addEventListener('click', ev => {
+    const ib = ev.target.closest('[data-eqimg]');
+    if (ib) { ev.stopPropagation(); const o = ib.nextElementSibling; o.hidden = !o.hidden; ib.textContent = o.hidden ? '🖼 Original' : '✕ Hide original'; ib.classList.toggle('on', !o.hidden); return; }
     const r = ev.target.closest('[data-ref]');
     if (r && !r.closest('.modal-card')) { const [k, n] = r.dataset.ref.split(':'); EC.showRef(k, n); }
   });
@@ -264,7 +280,7 @@
         : (r.steps || []).map(s => {
           const eqs = s.eq ? [].concat(s.eq) : [];
           return `<li><div class="st-h">${s.h}${eqs.length ? ' <span class="eqs">' + eqs.map(n => EC.eq(n)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
-            ${si && eqs.length ? `<div class="st-imgs">${eqs.map(n => { const e = EC.find('eq', n); return e ? `<div class="paper mini" data-ref="eq:${n}"><img loading="lazy" src="${EC.imgSrc(e.img)}" style="width:${Math.min(e.w * 0.6, 520)}px"></div>` : ''; }).join('')}</div>` : ''}
+            ${si && eqs.length ? `<div class="st-imgs">${eqs.map(n => { const e = EC.find('eq', n); return e ? `<div class="mini" data-ref="eq:${n}">${EC.eqHTML(e, `width:${Math.min(e.w * 0.6, 520)}px`)}</div>` : ''; }).join('')}</div>` : ''}
             <div class="st-b">${EC.expand(s.html || '')}</div></li>`;
         }).join('');
       root._last = r;
@@ -394,3 +410,22 @@
     return S.wrap(W + 70, H, defs + g);
   };
 })(window.EC);
+
+/* shrink LaTeX formulas that are wider than their box (down to 60 %), then allow horizontal scroll */
+(function () {
+  let pending = false;
+  function fit() {
+    pending = false;
+    document.querySelectorAll('.eqtex').forEach(el => {
+      if (!el.offsetParent) return;
+      const k = el.querySelector('.katex-display') || el.firstElementChild; if (!k) return;
+      k.style.fontSize = '';
+      const avail = el.clientWidth - 8, need = k.scrollWidth;
+      if (need > avail && avail > 50) k.style.fontSize = Math.max(0.6, avail / need) * 100 + '%';
+    });
+  }
+  const schedule = () => { if (!pending) { pending = true; requestAnimationFrame(fit); } };
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+})();

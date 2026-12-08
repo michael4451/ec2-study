@@ -1,5 +1,5 @@
 /* Service worker: offline cache. Bump VERSION when app files change. */
-const VERSION = 'ec2-v6';
+const VERSION = 'ec2-v7';
 const CORE = 'core-' + VERSION;
 const IMG = 'img-v1'; // images rarely change: separate, long-lived cache
 const CORE_FILES = [
@@ -7,6 +7,8 @@ const CORE_FILES = [
   'assets/data.js', 'assets/hebrew-guide.html',
   'js/core.js', 'js/ui.js', 'js/examples_data.js', 'js/examples.js', 'js/missions.js', 'js/study.js', 'js/app.js',
   'js/calcs/basics.js', 'js/calcs/beams.js', 'js/calcs/slabs.js', 'js/calcs/columns.js', 'js/calcs/foundations.js', 'js/calcs/sls_detailing.js',
+  'js/eq_tex.js', 'vendor/katex/katex.min.js', 'vendor/katex/katex.min.css',
+  'vendor/katex/fonts/KaTeX_AMS-Regular.woff2', 'vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2', 'vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2', 'vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2', 'vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2', 'vendor/katex/fonts/KaTeX_Main-Bold.woff2', 'vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2', 'vendor/katex/fonts/KaTeX_Main-Italic.woff2', 'vendor/katex/fonts/KaTeX_Main-Regular.woff2', 'vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2', 'vendor/katex/fonts/KaTeX_Math-Italic.woff2', 'vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2', 'vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2', 'vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2', 'vendor/katex/fonts/KaTeX_Script-Regular.woff2', 'vendor/katex/fonts/KaTeX_Size1-Regular.woff2', 'vendor/katex/fonts/KaTeX_Size2-Regular.woff2', 'vendor/katex/fonts/KaTeX_Size3-Regular.woff2', 'vendor/katex/fonts/KaTeX_Size4-Regular.woff2', 'vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

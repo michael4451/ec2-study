@@ -74,7 +74,7 @@
         return `<div class="lcard" data-ref="${kind}:${e.n}">
           <div class="lh"><b>${kind === 'eq' ? '(' + e.n + ')' : (kind === 'fig' ? 'Fig. ' : 'Tab. ') + e.n}</b>${e.ndp ? '<span class="ndp">NDP</span>' : ''}<span class="cl">${e.cl}</span></div>
           <div class="lt">${esc(e.t || e.ct || '')}</div>
-          <div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt=""></div></div>`;
+          ${kind === 'eq' ? EC.eqHTML(e) : `<div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt=""></div>`}</div>`;
       }).join('') + (items.length > shown.length ? `<p class="muted">… ${items.length - shown.length} more — refine the search.</p>` : '') + (items.length ? '' : '<p class="muted">Nothing found.</p>');
     }
     $$('.chips button', root).forEach(b => b.addEventListener('click', () => { st.ch = b.dataset.ch; st.q = ''; inp.value = ''; render(); }));
@@ -126,7 +126,7 @@
       const src = k === 'eq' ? e.img : e.imgs[0].src;
       const lab = (k === 'eq' ? 'Formula (' : k === 'fig' ? 'Figure ' : 'Table ') + e.n + (k === 'eq' ? ')' : '');
       const desc = `<div class="fc-ctx"><div class="fc-cl">Clause ${e.cl}${e.pa ? '(' + e.pa + ')' : ''} — ${esc(e.ct || '')}</div>${k !== 'eq' ? `<div class="fc-t">${esc(e.t)}</div>` : ''}${e.lead ? `<p class="fc-lead">“${esc(e.lead)}”</p>` : ''}</div>`;
-      const pic = `<div class="paper big"><img src="${EC.imgSrc(src)}"></div>`;
+      const pic = k === 'eq' ? EC.eqHTML(e, '', true) : `<div class="paper big"><img src="${EC.imgSrc(src)}"></div>`;
       const box = boxes[cur.key] || 0;
       if (cfg.mode === 'recall') {
         fc.innerHTML = `<div class="fc-head">${lab} · box ${box || 'new'}</div>${desc}
