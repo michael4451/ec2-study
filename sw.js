@@ -1,11 +1,11 @@
 /* Service worker: offline cache. Bump VERSION when app files change. */
-const VERSION = 'ec2-v3';
+const VERSION = 'ec2-v4';
 const CORE = 'core-' + VERSION;
 const IMG = 'img-v1'; // images rarely change: separate, long-lived cache
 const CORE_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'assets/data.js', 'assets/hebrew-guide.html',
-  'js/core.js', 'js/ui.js', 'js/study.js', 'js/app.js',
+  'js/core.js', 'js/ui.js', 'js/examples_data.js', 'js/examples.js', 'js/study.js', 'js/app.js',
   'js/calcs/basics.js', 'js/calcs/beams.js', 'js/calcs/slabs.js', 'js/calcs/columns.js', 'js/calcs/foundations.js', 'js/calcs/sls_detailing.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
@@ -19,7 +19,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.includes('/assets/img/')) {
+  if (url.pathname.includes('/assets/img/') || url.pathname.includes('/assets/we/')) {
     // cache-first for images
     e.respondWith(caches.open(IMG).then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
     return;

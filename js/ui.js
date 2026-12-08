@@ -168,8 +168,19 @@
 
   const defaults = m => { const s = {}; m.params.forEach(p => { if (!p.section) s[p.k] = p.v; }); return s; };
 
-  EC.renderCalc = function (root, m, tab) {
+  EC.renderCalc = function (root, m, tab, preset) {
     let state = Object.assign(defaults(m), store.get('state:' + m.id, {}));
+    let fromEx = null;
+    if (preset) {
+      m.params.forEach(p => {
+        if (p.section || !(p.k in preset)) return;
+        const raw = preset[p.k];
+        if (p.type === 'select') { const o = p.options.find(o => String(typeof o === 'object' ? o.v : o) === String(raw)); if (o) state[p.k] = typeof o === 'object' ? o.v : o; }
+        else { const v = parseFloat(raw); if (isFinite(v)) state[p.k] = Math.min(p.max, Math.max(p.min, v)); }
+      });
+      store.set('state:' + m.id, state);
+      fromEx = preset.from && EC.exById ? EC.exById(preset.from) : null;
+    }
     // drop unknown/invalid saved keys
     m.params.forEach(p => { if (p.section) return; if (p.type === 'select') { if (!p.options.some(o => String(typeof o === 'object' ? o.v : o) === String(state[p.k]))) state[p.k] = p.v; } else if (!isFinite(state[p.k])) state[p.k] = p.v; });
     let quiz = null; // {answers:{}, revealed:false}
@@ -182,6 +193,7 @@
           <button data-tab="learn">Learn the method</button>
         </div>
       </div>
+      ${fromEx ? `<div class="from-ex">📘 Loaded from worked example <a href="#/ex/${encodeURIComponent(fromEx.id)}">${esc(fromEx.n)} — ${fromEx.title}</a>. The book uses EN 1992-1-1:2004; here the same case is recomputed with EN 1992-1-1:2023. Some inputs are approximated where the two codes need different data.</div>` : ''}
       <div class="calc-wrap" data-pane="calc">
         <aside class="params">
           <div class="params-head"><b>Inputs</b>

@@ -26,6 +26,8 @@
         </div>
         <div class="row-btns"><a class="btn acc" href="#/cards">▶ Flashcards</a><a class="btn" href="#/library/eq">Formula library</a><a class="btn" href="#/guide">מדריך בעברית</a></div>
       </section>
+      <section class="card ex-home"><h3>📘 Worked examples</h3><p>${EC.EXAMPLES ? EC.EXAMPLES.length : ''} examples from your two books (EC2 Worked Examples, and the JRC <i>Design of Concrete Buildings</i>), every page included. ${EC.EXAMPLES ? EC.EXAMPLES.filter(e => e.steps).length : ''} of them have a step-by-step trainer that checks your numbers, and each one links to the matching 2023 calculator.</p>
+        <div class="row-btns"><a class="btn acc" href="#/examples">Open worked examples</a></div></section>
       <section class="howto card"><h3>How to study with this app</h3><ol>
         <li><b>Learn the method</b> tab of a calculator — the procedure with the code's formulas embedded in order.</li>
         <li><b>Calculate</b> — drag values left/right (or hold ±) and watch the section, strains and checks react. Turn on “show formula images” in the steps.</li>
@@ -35,7 +37,7 @@
         const st = qs[m.id]; return `<a class="tile" href="#/calc/${m.id}"><b>${m.title}</b><span>${m.desc || ''}</span>${st ? `<em>challenges: ${st.tries}, score ${Math.round(100 * st.good / Math.max(1, st.tot))}%</em>` : ''}</a>`;
       }).join('')}</div></section>`).join('')}
       <section class="card offline"><h3>Offline use</h3><p id="offline-status" class="muted">Checking…</p>
-        <div class="row-btns"><button class="btn" id="dl-all">Download all formula / figure / table images (~24 MB)</button></div>
+        <div class="row-btns"><button class="btn" id="dl-all">Download everything for offline use (~43 MB)</button></div>
         <p class="muted small">On iPad: open the site in Safari → Share → <b>Add to Home Screen</b>. After the first full download everything works without internet.</p></section>`;
     EC.offlineUI && EC.offlineUI();
   };
