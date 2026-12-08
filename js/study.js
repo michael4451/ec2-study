@@ -26,6 +26,8 @@
         </div>
         <div class="row-btns"><a class="btn acc" href="#/cards">▶ Flashcards</a><a class="btn" href="#/library/eq">Formula library</a><a class="btn" href="#/guide">מדריך בעברית</a></div>
       </section>
+      <section class="card ex-home"><h3>🕹 Design missions</h3><p>${EC.MISSIONS ? EC.MISSIONS.length : ''} puzzles: drag the controls to find the shallowest beam, the thinnest slab without punching studs, the smallest footing… The diagrams react live and the app scores you against the true optimum.</p>
+        <div class="row-btns"><a class="btn acc" href="#/missions">Play design missions</a></div></section>
       <section class="card ex-home"><h3>📘 Worked examples</h3><p>${EC.EXAMPLES ? EC.EXAMPLES.length : ''} examples from your two books (EC2 Worked Examples, and the JRC <i>Design of Concrete Buildings</i>), every page included. ${EC.EXAMPLES ? EC.EXAMPLES.filter(e => e.steps).length : ''} of them have a step-by-step trainer that checks your numbers, and each one links to the matching 2023 calculator.</p>
         <div class="row-btns"><a class="btn acc" href="#/examples">Open worked examples</a></div></section>
       <section class="howto card"><h3>How to study with this app</h3><ol>

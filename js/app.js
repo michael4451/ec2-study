@@ -10,6 +10,7 @@
     nav.innerHTML = `<a href="#/" data-r="home">🏠 Home</a>
       <div class="ng">Study</div>
       <a href="#/examples" data-r="examples">📘 Worked examples</a>
+      <a href="#/missions" data-r="missions">🕹 Design missions</a>
       <a href="#/cards" data-r="cards">🃏 Flashcards</a>
       <a href="#/library/eq" data-r="library/eq">∑ Formulas</a>
       <a href="#/library/fig" data-r="library/fig">◫ Figures</a>
@@ -30,9 +31,10 @@
     document.body.classList.remove('nav-open');
     window.scrollTo(0, 0);
     let key = 'home';
-    if (parts[0] === 'calc' && EC.mod(parts[1])) { key = 'calc/' + parts[1]; EC.renderCalc(view, EC.mod(parts[1]), parts[2] === 'learn' ? 'learn' : 'calc', qi >= 0 ? query : null); document.title = EC.mod(parts[1]).title.replace(/<[^>]+>/g, '') + ' · EC2 Study'; }
+    if (parts[0] === 'calc' && EC.mod(parts[1])) { key = 'calc/' + parts[1]; EC.renderCalc(view, EC.mod(parts[1]), parts[2] === 'learn' ? 'learn' : 'calc', qi >= 0 ? query : null); if (query.mission) key = 'missions'; document.title = EC.mod(parts[1]).title.replace(/<[^>]+>/g, '') + ' · EC2 Study'; }
     else if (parts[0] === 'library') { key = 'library/' + (parts[1] || 'eq'); EC.pageLibrary(view, parts[1] || 'eq'); document.title = 'Library · EC2 Study'; }
     else if (parts[0] === 'ref' && parts[1] && parts[2]) { key = 'library/' + parts[1]; EC.pageLibrary(view, parts[1], decodeURIComponent(parts.slice(2).join('/'))); }
+    else if (parts[0] === 'missions') { key = 'missions'; EC.pageMissions(view); document.title = 'Design missions · EC2 Study'; }
     else if (parts[0] === 'examples') { key = 'examples'; EC.pageExamples(view); document.title = 'Worked examples · EC2 Study'; }
     else if (parts[0] === 'ex' && parts[1]) { key = 'examples'; const id = decodeURIComponent(parts[1]); EC.pageExample(view, id, parts[2]); const e = EC.exById(id); document.title = (e ? (e.n + ' ' + e.title).replace(/<[^>]+>/g, '') : 'Example') + ' · EC2 Study'; }
     else if (parts[0] === 'cards') { key = 'cards'; EC.pageCards(view); document.title = 'Flashcards · EC2 Study'; }

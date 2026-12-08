@@ -170,7 +170,8 @@
 
   EC.renderCalc = function (root, m, tab, preset) {
     let state = Object.assign(defaults(m), store.get('state:' + m.id, {}));
-    let fromEx = null;
+    let fromEx = null, mission = null, mctl = null;
+    if (preset && preset.mission && EC.missionById) { const ms = EC.missionById(preset.mission); if (ms && ms.calc === m.id) mission = ms; preset = null; }
     if (preset) {
       m.params.forEach(p => {
         if (p.section || !(p.k in preset)) return;
@@ -229,7 +230,7 @@
       controls.forEach(c => { const p = m.params.find(q => q.k === c.dataset.k); c.hidden = p.when ? !p.when(state) : false; });
     }
     let raf = 0;
-    function changed() { store.set('state:' + m.id, state); if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); }
+    function changed() { if (mctl) mctl.tie(); else store.set('state:' + m.id, state); if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); }
 
     function update() {
       visibility();
@@ -267,6 +268,7 @@
             <div class="st-b">${EC.expand(s.html || '')}</div></li>`;
         }).join('');
       root._last = r;
+      if (mctl) mctl.onUpdate(r);
     }
 
     // quiz / challenge mode
@@ -324,6 +326,7 @@
     };
     $$('.tabs button', root).forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); history.replaceState(null, '', '#/calc/' + m.id + (b.dataset.tab === 'learn' ? '/learn' : '')); }));
     setTab(tab);
+    if (mission) mctl = EC.missionStart({ root, m, state, controls, plist, qb, recompute: update }, mission);
     update();
   };
 

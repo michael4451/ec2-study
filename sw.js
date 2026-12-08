@@ -1,11 +1,11 @@
 /* Service worker: offline cache. Bump VERSION when app files change. */
-const VERSION = 'ec2-v5';
+const VERSION = 'ec2-v6';
 const CORE = 'core-' + VERSION;
 const IMG = 'img-v1'; // images rarely change: separate, long-lived cache
 const CORE_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'assets/data.js', 'assets/hebrew-guide.html',
-  'js/core.js', 'js/ui.js', 'js/examples_data.js', 'js/examples.js', 'js/study.js', 'js/app.js',
+  'js/core.js', 'js/ui.js', 'js/examples_data.js', 'js/examples.js', 'js/missions.js', 'js/study.js', 'js/app.js',
   'js/calcs/basics.js', 'js/calcs/beams.js', 'js/calcs/slabs.js', 'js/calcs/columns.js', 'js/calcs/foundations.js', 'js/calcs/sls_detailing.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
