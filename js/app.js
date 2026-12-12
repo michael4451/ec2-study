@@ -95,7 +95,7 @@
     const st = $('#offline-status'), btn = $('#dl-all');
     if (!st) return;
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') { st.textContent = 'Offline cache needs the site to be served over https (e.g. GitHub Pages). Opened as a local file, it still works but without offline install.'; if (btn) btn.disabled = true; return; }
-    const done = EC.store.get('allcached', false);
+    const done = EC.store.get('allcached', 0) === EC.allImageUrls().length;
     st.textContent = done ? '✓ All images are stored on this device — the app works offline.' : 'Core app is cached. Images are cached as you view them, or download everything now.';
     if (btn) btn.onclick = () => EC.cacheAll(true);
   };
@@ -118,12 +118,12 @@
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-      if (!EC.store.get('allcached', false) && !EC.store.get('autoDl', false)) { EC.store.set('autoDl', true); setTimeout(() => EC.cacheAll(false), 2500); }
+      if (EC.store.get('allcached', 0) !== EC.allImageUrls().length && EC.store.get('autoDl', 0) !== EC.allImageUrls().length) { EC.store.set('autoDl', EC.allImageUrls().length); setTimeout(() => EC.cacheAll(false), 2500); }
     }).catch(e => console.warn('SW', e));
     navigator.serviceWorker.addEventListener('message', ev => {
       const d = ev.data || {};
       if (d.type === 'progress') { toast(`Offline download: ${d.done} / ${d.total}`, true); const st = $('#offline-status'); if (st) st.textContent = `Downloading… ${d.done} / ${d.total}`; }
-      if (d.type === 'cached') { EC.store.set('allcached', d.failed === 0); toast(d.failed ? `Done, ${d.failed} files failed — try again later.` : '✓ Everything is available offline.'); EC.offlineUI(); }
+      if (d.type === 'cached') { EC.store.set('allcached', d.failed === 0 ? EC.allImageUrls().length : 0); toast(d.failed ? `Done, ${d.failed} files failed — try again later.` : '✓ Everything is available offline.'); EC.offlineUI(); }
     });
   }
 
