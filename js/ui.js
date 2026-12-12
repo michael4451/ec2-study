@@ -4,6 +4,16 @@
   EC.modules = [];
   EC.register = m => EC.modules.push(m);
   EC.mod = id => EC.modules.find(m => m.id === id);
+  // short labels for menus, lists and tiles (the group heading gives the context)
+  const SHORT = {
+    materials: 'Materials', cover: 'Cover', 'beam-bending': 'Bending', 't-beam': 'T-beam', 'beam-shear': 'Shear',
+    'slab-oneway': 'One-way slab', 'wood-armer': 'Two-way slab', punching: 'Punching', column: 'Column', wall: 'Wall',
+    'pad-footing': 'Pad footing', 'crack-width': 'Crack width', 'deflection-ld': 'Deflection', anchorage: 'Anchorage & laps',
+    bearing: 'Bearing', interface: 'Interfaces', combos: 'Combinations', 'floor-loads': 'Floor loads',
+    'il-spectrum': 'Spectrum', 'behaviour-q': 'Behaviour factor q', 'lateral-force': 'Lateral force', scwb: 'Strong column',
+    'beam-capshear': 'Beam shear', 'col-confine': 'Column confinement', 'ductile-wall': 'Ductile wall', drift: 'Drift & P-Δ', 'il-rules': 'Israeli rules'
+  };
+  EC.short = m => m.short || SHORT[m.id] || String(m.title).split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '');
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -18,7 +28,7 @@
     ec2: { k: 'ec2', num: '1992', short: 'EC2', name: 'Concrete structures', full: 'EN 1992-1-1:2023', ico: '🧱', core: ['5', '6', '7', '8', '9', '11', '12'] },
     ec8: { k: 'ec8', num: '1998', short: 'EC8', name: 'Earthquake resistance', full: 'EN 1998-1:2004 + SI 413:2023', ico: '〰', core: ['IL', '3', '4', '5'] }
   };
-  EC.ZONES = ['ec2', 'ec8', 'ec0', 'ec1'];
+  EC.ZONES = ['ec0', 'ec1', 'ec2', 'ec8'];
   EC.curZone = 'ec2';
   const emptyDB = { eq: [], fig: [], tab: [], chapters: [] };
   EC.DB = function (z) {

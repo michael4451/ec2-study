@@ -384,7 +384,7 @@
       ${total ? '' : '<p class="muted">No missions for this code yet.</p>'}
       ${groups.map(g => `<section><h2 class="grp">${g.name}</h2><div class="tiles">${g.list.map(ms => {
         const s = st[ms.id]; return `<a class="tile mi-tile" href="#/calc/${ms.calc}?mission=${ms.id}"><div class="ex-top"><span class="ex-n">${'●'.repeat(ms.lvl)}${'○'.repeat(3 - ms.lvl)}</span><span class="mi-stars">${s ? '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars) : '☆☆☆'}</span></div>
-          <b>${ms.title}</b><em class="mi-calc">${strip(EC.mod(ms.calc).title)}</em></a>`;
+          <b>${ms.title}</b><em class="mi-calc">${EC.short(EC.mod(ms.calc))}</em></a>`;
       }).join('')}</div></section>`).join('')}`;
   };
   EC.missionCount = z => M.filter(ms => { const mod = EC.mod(ms.calc); return mod && (mod.zone || 'ec2') === z; }).length;

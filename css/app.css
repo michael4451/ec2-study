@@ -485,3 +485,6 @@ svg.dg .arr3{fill:none;stroke:var(--s2);stroke-width:3}
 svg.dg .mom{fill:none;stroke-width:3} svg.dg .mom.ok{stroke:var(--good)} svg.dg .mom.bad{stroke:var(--bad)}
 svg.dg .conc-out{fill:none;stroke:var(--muted)}
 svg.dg .ahd{fill:var(--acc)}
+/* compact tool tiles (short names only) */
+.tiles{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.tile{min-height:0;padding:14px 16px}

@@ -29,10 +29,10 @@
     root.innerHTML = `
       <section class="hub-hero"><h1>Reinforced concrete · Eurocodes</h1><p>Pick a code.</p></section>
       <div class="hub-grid">
-        <div class="hub-big">${card('ec2')}${card('ec8')}</div>
         <div class="hub-small">${card('ec0')}${card('ec1')}</div>
+        <div class="hub-big">${card('ec2')}${card('ec8')}</div>
       </div>
-      ${lm ? `<a class="resume" href="#/calc/${lm.id}">↻ Continue: <b>${lm.title.replace(/<[^>]+>/g, '')}</b> <span class="zt zt-${lm.zone || 'ec2'}">${EC.CODES[lm.zone || 'ec2'].short}</span></a>` : ''}
+      ${lm ? `<a class="resume" href="#/calc/${lm.id}">↻ Continue: <b>${EC.short(lm)}</b> <span class="zt zt-${lm.zone || 'ec2'}">${EC.CODES[lm.zone || 'ec2'].short}</span></a>` : ''}
       <details class="card offline"><summary>Offline use</summary><p id="offline-status" class="muted">Checking…</p>
         <div class="row-btns"><button class="btn" id="dl-all">Download everything (~61 MB)</button></div>
         <p class="muted small">iPad: Safari → Share → <b>Add to Home Screen</b>.</p></details>`;
@@ -58,7 +58,7 @@
     root.innerHTML = codeHead(z) + `
       <div class="doors">${doors.map(d => `<a class="door" href="${d.h}"><span class="d-ico">${d.ico}</span><b>${d.t}</b><em>${d.n}</em></a>`).join('')}</div>
       ${groups.map(g => `<section><h2 class="grp">${g.name}</h2><div class="tiles">${g.mods.map(m => {
-        const st = qs[m.id]; return `<a class="tile" href="#/calc/${m.id}"><b>${m.title}</b><span>${m.desc || ''}</span>${st ? `<em>🎯 ${st.tries} · ${Math.round(100 * st.good / Math.max(1, st.tot))}%</em>` : ''}</a>`;
+        const st = qs[m.id]; return `<a class="tile" href="#/calc/${m.id}"><b>${EC.short(m)}</b>${st ? `<em>🎯 ${st.tries} · ${Math.round(100 * st.good / Math.max(1, st.tot))}%</em>` : ''}</a>`;
       }).join('')}</div></section>`).join('')}`;
   };
   // legacy name
@@ -70,7 +70,7 @@
     if (z === 'ec2' && !id) {
       root.innerHTML = codeHead(z, 'Read') + `<div class="read-list">
         <a class="read-item" href="#/guide"><span class="ri-n">א</span><b>מדריך בעברית — chapters 4–12</b><em>Hebrew guide</em></a>
-        ${list.map((m, i) => `<a class="read-item" href="#/calc/${m.id}/learn"><span class="ri-n">${i + 1}</span><b>${m.title}</b><em>${m.group}</em></a>`).join('')}</div>`;
+        ${list.map((m, i) => `<a class="read-item" href="#/calc/${m.id}/learn"><span class="ri-n">${i + 1}</span><b>${EC.short(m)}</b><em>${m.group}</em></a>`).join('')}</div>`;
       return;
     }
     const i = list.findIndex(r => r.id === id);

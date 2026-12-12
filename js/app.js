@@ -22,7 +22,7 @@
       <a href="#/${z}/library/fig" data-r="${z}/library/fig">◫ Figures</a>
       <a href="#/${z}/library/tab" data-r="${z}/library/tab">▦ Tables</a>
       ${z === 'ec2' ? `<a href="#/guide" data-r="guide">א מדריך בעברית</a>` : ''}
-      ${groups.map(g => `<div class="ng">${g.name}</div>${g.mods.map(m => `<a href="#/calc/${m.id}" data-r="calc/${m.id}">${m.title}</a>`).join('')}`).join('')}
+      ${groups.map(g => `<div class="ng">${g.name}</div>${g.mods.map(m => `<a href="#/calc/${m.id}" data-r="calc/${m.id}">${EC.short(m)}</a>`).join('')}`).join('')}
       <div class="ng">About</div><a href="#/about" data-r="about">ⓘ Notes & sources</a>`;
   }
   function setZone(z) {
