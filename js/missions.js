@@ -310,7 +310,7 @@
         <div class="mi-goal">Goal: ${goalText(m, ms)}</div>
         <div class="mi-ctl plist"></div>
         <div class="mi-live"></div>
-        <div class="row-btns"><button class="btn sm acc" data-mi="submit">✔ Submit</button><button class="btn sm" data-mi="hint">💡 Hint</button><button class="btn sm" data-mi="new">🔀 New case</button><button class="btn sm" data-mi="solve">👁 Show solution</button><a class="btn sm" href="#/missions">✕ Missions</a></div>
+        <div class="row-btns"><button class="btn sm acc" data-mi="submit">✔ Submit</button><button class="btn sm" data-mi="hint">💡 Hint</button><button class="btn sm" data-mi="new">🔀 New case</button><button class="btn sm" data-mi="solve">👁 Show solution</button><a class="btn sm" href="#/${m.zone || 'ec2'}/missions">✕ Missions</a></div>
         <div class="mi-msg"></div>`;
       $('.mi-ctl', qb).append(...freeEls);
       if (!best) $('.mi-msg', qb).innerHTML = '<span class="bad">No feasible solution in this case. Tap “New case”.</span>';
@@ -370,21 +370,22 @@
   };
 
   /* ---------------- missions page ---------------- */
-  EC.pageMissions = function (root) {
+  EC.addMission = o => M.push(o);
+  EC.pageMissions = function (root, z) {
+    z = z || 'ec2';
     const st = EC.store.get('missions', {});
     const groups = [];
-    M.forEach(ms => { const mod = EC.mod(ms.calc); if (!mod) return; let g = groups.find(x => x.name === mod.group); if (!g) groups.push(g = { name: mod.group, list: [] }); g.list.push(ms); });
-    const total = M.length, stars = Object.values(st).reduce((a, b) => a + (b.stars || 0), 0);
+    const list = M.filter(ms => { const mod = EC.mod(ms.calc); return mod && (mod.zone || 'ec2') === z; });
+    list.forEach(ms => { const mod = EC.mod(ms.calc); let g = groups.find(x => x.name === mod.group); if (!g) groups.push(g = { name: mod.group, list: [] }); g.list.push(ms); });
+    const total = list.length, stars = list.reduce((a, ms) => a + ((st[ms.id] && st[ms.id].stars) || 0), 0);
     root.innerHTML = `
-      <div class="page-head"><div><div class="crumb">Study</div><h1>🕹 Design missions</h1>
-        <p class="sub">Puzzles you solve by moving the controls: <b>drag the long value buttons</b> (or hold ±) and watch the section, diagrams and checks react until you find the lightest, largest or exact design. The app knows the optimum and scores you. ${stars} / ${3 * total} ★ earned.</p></div></div>
-      <section class="card howto"><h3>How it works</h3><ol>
-        <li>Each mission locks the data and highlights 1–2 <b>free controls</b> at the top of the inputs.</li>
-        <li>Move them while watching the drawings and the live condition chips (✓/✗) in the mission bar.</li>
-        <li>Press <b>Submit</b>: ★★★ on the first try without hints. “New case” changes the data so you can practise again.</li></ol></section>
+      <div class="page-head"><div><div class="crumb"><a href="#/${z}">${EC.CODES[z].short}</a> · Missions</div><h1>🕹 Design missions</h1>
+        <p class="sub">Drag the free controls until the design is lightest / largest / exact, then submit. <b>${stars} / ${3 * total} ★</b></p></div></div>
+      ${total ? '' : '<p class="muted">No missions for this code yet.</p>'}
       ${groups.map(g => `<section><h2 class="grp">${g.name}</h2><div class="tiles">${g.list.map(ms => {
         const s = st[ms.id]; return `<a class="tile mi-tile" href="#/calc/${ms.calc}?mission=${ms.id}"><div class="ex-top"><span class="ex-n">${'●'.repeat(ms.lvl)}${'○'.repeat(3 - ms.lvl)}</span><span class="mi-stars">${s ? '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars) : '☆☆☆'}</span></div>
-          <b>${ms.title}</b><span>${strip(ms.story).slice(0, 120)}…</span><em class="mi-calc">${strip(EC.mod(ms.calc).title)}</em></a>`;
+          <b>${ms.title}</b><em class="mi-calc">${strip(EC.mod(ms.calc).title)}</em></a>`;
       }).join('')}</div></section>`).join('')}`;
   };
+  EC.missionCount = z => M.filter(ms => { const mod = EC.mod(ms.calc); return mod && (mod.zone || 'ec2') === z; }).length;
 })(window.EC);

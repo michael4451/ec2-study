@@ -11,59 +11,85 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   EC.esc = esc;
 
-  /* ---------------- standard data (formulas / figures / tables) ---------------- */
-  EC.DB = function () { return window.EC2 || { eq: [], fig: [], tab: [], chapters: [] }; };
-  EC.find = function (kind, n) { return (EC.DB()[kind] || []).find(e => e.n === String(n)); };
+  /* ---------------- codes (zones) and their data: formulas / figures / tables ---------------- */
+  EC.CODES = {
+    ec0: { k: 'ec0', num: '1990', short: 'EC0', name: 'Basis of design', full: 'EN 1990:2002 + SI 412-1.1:2023', ico: '⚖', core: ['IL', '6', 'A1'] },
+    ec1: { k: 'ec1', num: '1991', short: 'EC1', name: 'Actions on structures', full: 'EN 1991-1-1:2002 + SI 412-1.2:2023', ico: '⬇', core: ['IL', '6'] },
+    ec2: { k: 'ec2', num: '1992', short: 'EC2', name: 'Concrete structures', full: 'EN 1992-1-1:2023', ico: '🧱', core: ['5', '6', '7', '8', '9', '11', '12'] },
+    ec8: { k: 'ec8', num: '1998', short: 'EC8', name: 'Earthquake resistance', full: 'EN 1998-1:2004 + SI 413:2023', ico: '〰', core: ['IL', '3', '4', '5'] }
+  };
+  EC.ZONES = ['ec2', 'ec8', 'ec0', 'ec1'];
+  EC.curZone = 'ec2';
+  const emptyDB = { eq: [], fig: [], tab: [], chapters: [] };
+  EC.DB = function (z) {
+    z = z || EC.curZone || 'ec2';
+    if (z === 'ec2') return window.EC2 || emptyDB;
+    return (window.EC_DATA && window.EC_DATA[z]) || emptyDB;
+  };
+  EC.find = function (kind, n, z) { return (EC.DB(z)[kind] || []).find(e => e.n === String(n)); };
   EC.imgSrc = p => 'assets/' + p;
   const KIND = { eq: 'Formula', fig: 'Figure', tab: 'Table' };
+  EC.KIND = KIND;
+  // "(IL3.1)" style labels for national items
+  EC.eqLabel = n => '(' + String(n).replace(/^IL-?/, 'IL ') + ')';
+  EC.itemLabel = (kind, n) => kind === 'eq' ? EC.eqLabel(n) : KIND[kind] + ' ' + String(n).replace(/^IL/, 'IL ');
 
-  // inline chip, e.g. EC.eq('8.27') → clickable "(8.27)"
-  EC.ref = (kind, n, label) => `<button class="chip chip-${kind}" data-ref="${kind}:${n}">${label || (kind === 'eq' ? '(' + n + ')' : KIND[kind] + ' ' + n)}</button>`;
-  EC.eq = n => EC.ref('eq', n);
-  EC.fig = n => EC.ref('fig', n);
-  EC.tab = n => EC.ref('tab', n);
+  // inline chip, e.g. EC.eq('8.27') → clickable "(8.27)"; z = code ('ec2', 'ec8', …), default: the current zone
+  EC.ref = (kind, n, label, z) => {
+    z = z || EC.curZone || 'ec2';
+    const pre = z !== (EC.curZone || 'ec2') ? EC.CODES[z].short + ' ' : '';
+    return `<button class="chip chip-${kind}" data-ref="${z}:${kind}:${n}">${label || (kind === 'eq' ? '(' + pre + String(n).replace(/^IL-?/, 'IL ') + ')' : pre + EC.itemLabel(kind, n))}</button>`;
+  };
+  EC.eq = (n, z) => EC.ref('eq', n, null, z);
+  EC.fig = (n, z) => EC.ref('fig', n, null, z);
+  EC.tab = (n, z) => EC.ref('tab', n, null, z);
+  // "ec8:5.15" → ['ec8','5.15']; "8.27" → [zone,'8.27']
+  EC.splitZ = (s, z) => { const m = /^(ec\d):(.+)$/.exec(String(s)); return m ? [m[1], m[2]] : [z || EC.curZone || 'ec2', String(s)]; };
 
   // LaTeX rendering of a formula (KaTeX), with a button that reveals the original image
-  const texCache = {};
-  EC.texHTML = function (n) {
-    const t = window.EC_TEX && window.EC_TEX[n];
+  const texCache = new Map();
+  EC.texHTML = function (e) {
+    const t = e.tex || (window.EC_TEX && window.EC_TEX[e.n]);
     if (!t || !window.katex) return null;
-    if (!(n in texCache)) { try { texCache[n] = katex.renderToString(t, { displayMode: true, throwOnError: false, strict: 'ignore', output: 'html' }); } catch (err) { texCache[n] = null; } }
-    return texCache[n];
+    if (!texCache.has(e)) { let h = null; try { h = katex.renderToString(t, { displayMode: true, throwOnError: false, strict: 'ignore', output: 'html' }); } catch (err) { h = null; } texCache.set(e, h); }
+    return texCache.get(e);
   };
   EC.eqHTML = function (e, imgStyle, big) {
-    const tx = EC.texHTML(e.n), img = `<div class="paper${big ? ' big' : ''}"><img loading="lazy" src="${EC.imgSrc(e.img)}" alt="Formula ${e.n}"${imgStyle ? ` style="${imgStyle}"` : ''}></div>`;
+    const tx = EC.texHTML(e), img = `<div class="paper${big ? ' big' : ''}"><img loading="lazy" src="${EC.imgSrc(e.img)}" alt="Formula ${e.n}"${imgStyle ? ` style="${imgStyle}"` : ''}></div>`;
     if (!tx) return img;
     return `<div class="eqx"><div class="eqtex">${tx}</div><button class="eq-img-btn" data-eqimg title="Show the formula as printed in the standard">🖼 Original</button><div class="eq-orig" hidden>${img}</div></div>`;
   };
 
-  // block image for learning pages: {{eq:8.27}} {{fig:8.2}} {{tab:9.3}}
-  EC.block = function (kind, n, compact) {
-    const e = EC.find(kind, n);
+  // block image for learning pages: {{eq:8.27}} {{fig:8.2}} {{tab:9.3}} {{ec8:eq:5.15}}
+  EC.block = function (kind, n, compact, z) {
+    z = z || EC.curZone || 'ec2';
+    const e = EC.find(kind, n, z);
     if (!e) return `<div class="miss">${KIND[kind]} ${esc(n)} not found</div>`;
     const src = kind === 'eq' ? e.img : (e.imgs && e.imgs[0] && e.imgs[0].src);
     const w = kind === 'eq' ? Math.min(e.w * 0.75, 640) : null;
-    const cap = kind === 'eq' ? `Formula (${e.n}) · ${e.cl} ${esc(e.ct || '')}` : `${KIND[kind]} ${e.n} — ${esc(e.t || '')} · ${e.cl}`;
-    return `<figure class="blk blk-${kind}${compact ? ' compact' : ''}" data-ref="${kind}:${n}">
+    const pre = z !== (EC.curZone || 'ec2') ? EC.CODES[z].short + ' ' : '';
+    const cap = kind === 'eq' ? `${pre}Formula ${EC.eqLabel(e.n)} · ${e.cl} ${esc(e.ct || '')}` : `${pre}${EC.itemLabel(kind, e.n)} — ${esc(e.t || '')} · ${e.cl}`;
+    return `<figure class="blk blk-${kind}${compact ? ' compact' : ''}" data-ref="${z}:${kind}:${n}">
       ${kind === 'eq' ? EC.eqHTML(e, `width:${w}px`) : `<div class="paper"><img loading="lazy" src="${EC.imgSrc(src)}" alt="${KIND[kind]} ${e.n}"></div>`}
       <figcaption>${cap}</figcaption></figure>`;
   };
-  EC.expand = html => String(html).replace(/\{\{(eq|fig|tab):([^}]+)\}\}/g, (m, k, n) => EC.block(k, n.trim()))
-                                   .replace(/\[\[(eq|fig|tab):([^\]]+)\]\]/g, (m, k, n) => EC.ref(k, n.trim()));
+  EC.expand = html => String(html).replace(/\{\{(?:(ec\d):)?(eq|fig|tab):([^}]+)\}\}/g, (m, z, k, n) => EC.block(k, n.trim(), false, z))
+                                   .replace(/\[\[(?:(ec\d):)?(eq|fig|tab):([^\]]+)\]\]/g, (m, z, k, n) => EC.ref(k, n.trim(), null, z));
 
   /* ---------------- modal viewer for references ---------------- */
-  EC.showRef = function (kind, n) {
-    const e = EC.find(kind, n);
+  EC.showRef = function (kind, n, z) {
+    z = z || EC.curZone || 'ec2';
+    const e = EC.find(kind, n, z);
     if (!e) return;
-    const list = EC.DB()[kind];
+    const list = EC.DB(z)[kind];
     const idx = list.indexOf(e);
     const imgs = kind === 'eq' ? [{ src: e.img }] : (e.imgs || []);
     const m = $('#modal');
     m.innerHTML = `<div class="modal-card" role="dialog">
       <div class="modal-head">
-        <div><div class="mk">${KIND[kind]} ${e.n}${e.ndp ? ' <span class="ndp">NDP</span>' : ''}</div>
+        <div><div class="mk"><span class="zt zt-${z}">${EC.CODES[z].short}</span> ${EC.itemLabel(kind, e.n)}${e.ndp ? ' <span class="ndp">NDP</span>' : ''}${e.il ? ' <span class="ndp il">IL</span>' : ''}</div>
         <div class="mt">${esc(e.t || e.ct || '')}</div>
-        <div class="mm">Clause ${e.cl}${e.pa ? '(' + e.pa + ')' : ''} · ${esc(e.ct || '')} · p. ${e.p}</div></div>
+        <div class="mm">Clause ${e.cl}${e.pa ? '(' + e.pa + ')' : ''} · ${esc(e.ct || '')}${e.p ? ' · p. ' + e.p : ''}</div></div>
         <button class="x" data-close>✕</button></div>
       ${e.lead ? `<p class="lead">${esc(e.lead)}</p>` : ''}
       <div class="modal-imgs">${kind === 'eq' ? EC.eqHTML(e, '', true) : imgs.map(i => `<div class="paper"><img src="${EC.imgSrc(i.src)}"></div>`).join('')}</div>
@@ -76,14 +102,15 @@
     m.onclick = ev => {
       if (ev.target === m || ev.target.closest('[data-close]')) { m.hidden = true; return; }
       const g = ev.target.closest('[data-go]');
-      if (g) { const t = list[+g.dataset.go]; if (t) EC.showRef(kind, t.n); }
+      if (g) { const t = list[+g.dataset.go]; if (t) EC.showRef(kind, t.n, z); }
     };
   };
+  EC.parseRef = s => { const p = String(s).split(':'); return p.length >= 3 && EC.CODES[p[0]] ? [p[1], p.slice(2).join(':'), p[0]] : [p[0], p.slice(1).join(':'), null]; };
   document.addEventListener('click', ev => {
     const ib = ev.target.closest('[data-eqimg]');
     if (ib) { ev.stopPropagation(); const o = ib.nextElementSibling; o.hidden = !o.hidden; ib.textContent = o.hidden ? '🖼 Original' : '✕ Hide original'; ib.classList.toggle('on', !o.hidden); return; }
     const r = ev.target.closest('[data-ref]');
-    if (r && !r.closest('.modal-card')) { const [k, n] = r.dataset.ref.split(':'); EC.showRef(k, n); }
+    if (r && !r.closest('.modal-card')) { const [k, n, z] = EC.parseRef(r.dataset.ref); EC.showRef(k, n, z); }
   });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('#modal').hidden = true; });
 
@@ -175,6 +202,31 @@
     return el;
   }
 
+  /* searchable list control (e.g. Israeli settlements). state value = index into p.list() */
+  function searchControl(p, state, onChange) {
+    const el = document.createElement('div');
+    el.className = 'prm sel';
+    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.ref ? EC.expand(p.ref) : ''}</div>
+      <div class="site-pick"><input type="search" dir="auto" autocomplete="off"><div class="site-list" hidden></div></div>
+      <div class="help"></div>`;
+    const inp = $('input', el), lst = $('.site-list', el), help = $('.help', el);
+    const L = () => p.list();
+    const show = () => { const r = L()[state[p.k]]; inp.value = r ? r[0] : ''; help.innerHTML = r && p.info ? p.info(r) : ''; };
+    const norm = s => String(s).replace(/[\s\-'"׳״()]/g, '');
+    inp.addEventListener('input', () => {
+      const q = norm(inp.value); if (!q) { lst.hidden = true; return; }
+      const hits = []; L().forEach((r, i) => { if (hits.length < 40 && norm(r[0]).includes(q)) hits.push(i); });
+      lst.innerHTML = hits.map(i => `<button data-i="${i}"><span>${esc(L()[i][0])}</span>${p.info ? `<small>${p.info(L()[i], true)}</small>` : ''}</button>`).join('') || '<div class="muted small" style="padding:8px">—</div>';
+      lst.hidden = false;
+    });
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('blur', () => setTimeout(() => { lst.hidden = true; show(); }, 200));
+    lst.addEventListener('mousedown', e => e.preventDefault());
+    lst.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; state[p.k] = +b.dataset.i; lst.hidden = true; inp.blur(); show(); onChange(p.k); });
+    show(); el._refresh = show;
+    return el;
+  }
+
   /* ---------------- calculator page ---------------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem('ec2app:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -185,6 +237,7 @@
   const defaults = m => { const s = {}; m.params.forEach(p => { if (!p.section) s[p.k] = p.v; }); return s; };
 
   EC.renderCalc = function (root, m, tab, preset) {
+    const mz = m.zone || 'ec2';
     let state = Object.assign(defaults(m), store.get('state:' + m.id, {}));
     let fromEx = null, mission = null, mctl = null;
     if (preset && preset.mission && EC.missionById) { const ms = EC.missionById(preset.mission); if (ms && ms.calc === m.id) mission = ms; preset = null; }
@@ -204,7 +257,7 @@
     tab = tab || 'calc';
     root.innerHTML = `
       <div class="page-head">
-        <div><div class="crumb">${esc(m.group)}</div><h1>${m.title}</h1><p class="sub">${m.desc || ''}</p></div>
+        <div><div class="crumb"><a href="#/${mz}">${EC.CODES[mz].short}</a> · ${esc(m.group)}</div><h1>${m.title}</h1><p class="sub">${m.desc || ''}</p></div>
         <div class="tabs">
           <button data-tab="calc">Calculate</button>
           <button data-tab="learn">Learn the method</button>
@@ -235,7 +288,7 @@
     const controls = [];
     m.params.forEach(p => {
       if (p.section) { const h = document.createElement('div'); h.className = 'psec'; h.textContent = p.section; plist.appendChild(h); return; }
-      const c = p.type === 'select' ? selControl(p, state, changed) : numControl(p, state, changed);
+      const c = p.type === 'select' ? selControl(p, state, changed) : p.type === 'search' ? searchControl(p, state, changed) : numControl(p, state, changed);
       c.dataset.k = p.k; controls.push(c); plist.appendChild(c);
     });
     const showImg = $('.showimg', root);
@@ -278,9 +331,9 @@
       const si = showImg.checked;
       $('.steps', root).innerHTML = hide ? '<li class="muted">Steps hidden during the challenge — solve it by hand, enter your answers above, then press <b>Check</b> or <b>Reveal</b>.</li>'
         : (r.steps || []).map(s => {
-          const eqs = s.eq ? [].concat(s.eq) : [];
-          return `<li><div class="st-h">${s.h}${eqs.length ? ' <span class="eqs">' + eqs.map(n => EC.eq(n)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
-            ${si && eqs.length ? `<div class="st-imgs">${eqs.map(n => { const e = EC.find('eq', n); return e ? `<div class="mini" data-ref="eq:${n}">${EC.eqHTML(e, `width:${Math.min(e.w * 0.6, 520)}px`)}</div>` : ''; }).join('')}</div>` : ''}
+          const eqs = s.eq ? [].concat(s.eq).map(x => EC.splitZ(x, mz)) : [];
+          return `<li><div class="st-h">${s.h}${eqs.length ? ' <span class="eqs">' + eqs.map(([z, n]) => EC.eq(n, z)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
+            ${si && eqs.length ? `<div class="st-imgs">${eqs.map(([z, n]) => { const e = EC.find('eq', n, z); return e ? `<div class="mini" data-ref="${z}:eq:${n}">${EC.eqHTML(e, `width:${Math.min(e.w * 0.6, 520)}px`)}</div>` : ''; }).join('')}</div>` : ''}
             <div class="st-b">${EC.expand(s.html || '')}</div></li>`;
         }).join('');
       root._last = r;

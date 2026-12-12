@@ -3,21 +3,36 @@
   'use strict';
   const $ = EC.$, $$ = EC.$$;
 
-  function buildNav() {
+  let navZone;
+  function buildNav(z) {
     const nav = $('#nav');
+    navZone = z;
+    const strip = `<div class="zsw">${EC.ZONES.map(k => `<a href="#/${k}" class="zs zs-${k}${k === z ? ' on' : ''}" title="${EC.CODES[k].name}"><b>${EC.CODES[k].num}</b><span>${EC.CODES[k].short}</span></a>`).join('')}</div>`;
+    if (!z) { nav.innerHTML = `<a href="#/" data-r="hub">⌂ All codes</a>${strip}<div class="ng">About</div><a href="#/about" data-r="about">ⓘ Notes & sources</a>`; return; }
     const groups = [];
-    EC.modules.forEach(m => { let g = groups.find(x => x.name === m.group); if (!g) groups.push(g = { name: m.group, mods: [] }); g.mods.push(m); });
-    nav.innerHTML = `<a href="#/" data-r="home">🏠 Home</a>
-      <div class="ng">Study</div>
-      <a href="#/examples" data-r="examples">📘 Worked examples</a>
-      <a href="#/missions" data-r="missions">🕹 Design missions</a>
-      <a href="#/cards" data-r="cards">🃏 Flashcards</a>
-      <a href="#/library/eq" data-r="library/eq">∑ Formulas</a>
-      <a href="#/library/fig" data-r="library/fig">◫ Figures</a>
-      <a href="#/library/tab" data-r="library/tab">▦ Tables</a>
-      <a href="#/guide" data-r="guide">א מדריך בעברית</a>
+    EC.modules.filter(m => (m.zone || 'ec2') === z).forEach(m => { let g = groups.find(x => x.name === m.group); if (!g) groups.push(g = { name: m.group, mods: [] }); g.mods.push(m); });
+    nav.innerHTML = `<a href="#/" data-r="hub">⌂ All codes</a>${strip}
+      <div class="ng">EN ${EC.CODES[z].num} · ${EC.CODES[z].name}</div>
+      <a href="#/${z}" data-r="${z}">🏠 Home</a>
+      <a href="#/${z}/read" data-r="${z}/read">📖 Read</a>
+      ${z === 'ec2' ? `<a href="#/examples" data-r="examples">📘 Worked examples</a>` : ''}
+      <a href="#/${z}/missions" data-r="${z}/missions">🕹 Design missions</a>
+      <a href="#/${z}/cards" data-r="${z}/cards">🃏 Flashcards</a>
+      <a href="#/${z}/library/eq" data-r="${z}/library/eq">∑ Formulas</a>
+      <a href="#/${z}/library/fig" data-r="${z}/library/fig">◫ Figures</a>
+      <a href="#/${z}/library/tab" data-r="${z}/library/tab">▦ Tables</a>
+      ${z === 'ec2' ? `<a href="#/guide" data-r="guide">א מדריך בעברית</a>` : ''}
       ${groups.map(g => `<div class="ng">${g.name}</div>${g.mods.map(m => `<a href="#/calc/${m.id}" data-r="calc/${m.id}">${m.title}</a>`).join('')}`).join('')}
       <div class="ng">About</div><a href="#/about" data-r="about">ⓘ Notes & sources</a>`;
+  }
+  function setZone(z) {
+    EC.curZone = z || 'ec2';
+    if (navZone !== z) buildNav(z);
+    const c = z && EC.CODES[z];
+    $('.brand span').innerHTML = c ? `EN ${c.num} <small>${c.name}</small>` : `RC Eurocodes <small>EN 1990 · 1991 · 1992 · 1998</small>`;
+    document.documentElement.dataset.zone = z || 'hub';
+    const zz = z || 'ec2';
+    $('#q-mi').href = `#/${zz}/missions`; $('#q-cards').href = `#/${zz}/cards`; $('#q-lib').href = `#/${zz}/library/eq`; $('#q-read').href = `#/${zz}/read`;
   }
 
   function route() {
@@ -26,33 +41,51 @@
     const h = qi < 0 ? h0 : h0.slice(0, qi);
     const query = {};
     if (qi >= 0) h0.slice(qi + 1).split('&').forEach(kv => { const i = kv.indexOf('='); if (i > 0) query[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
-    const parts = h.split('/');
+    let parts = h.split('/');
     const view = $('#view');
     document.body.classList.remove('nav-open');
     window.scrollTo(0, 0);
-    let key = 'home';
-    if (parts[0] === 'calc' && EC.mod(parts[1])) { key = 'calc/' + parts[1]; EC.renderCalc(view, EC.mod(parts[1]), parts[2] === 'learn' ? 'learn' : 'calc', qi >= 0 ? query : null); if (query.mission) key = 'missions'; document.title = EC.mod(parts[1]).title.replace(/<[^>]+>/g, '') + ' · EC2 Study'; }
-    else if (parts[0] === 'library') { key = 'library/' + (parts[1] || 'eq'); EC.pageLibrary(view, parts[1] || 'eq'); document.title = 'Library · EC2 Study'; }
-    else if (parts[0] === 'ref' && parts[1] && parts[2]) { key = 'library/' + parts[1]; EC.pageLibrary(view, parts[1], decodeURIComponent(parts.slice(2).join('/'))); }
-    else if (parts[0] === 'missions') { key = 'missions'; EC.pageMissions(view); document.title = 'Design missions · EC2 Study'; }
-    else if (parts[0] === 'examples') { key = 'examples'; EC.pageExamples(view); document.title = 'Worked examples · EC2 Study'; }
-    else if (parts[0] === 'ex' && parts[1]) { key = 'examples'; const id = decodeURIComponent(parts[1]); EC.pageExample(view, id, parts[2]); const e = EC.exById(id); document.title = (e ? (e.n + ' ' + e.title).replace(/<[^>]+>/g, '') : 'Example') + ' · EC2 Study'; }
-    else if (parts[0] === 'cards') { key = 'cards'; EC.pageCards(view); document.title = 'Flashcards · EC2 Study'; }
-    else if (parts[0] === 'guide') { key = 'guide'; EC.pageGuide(view); document.title = 'מדריך · EC2 Study'; }
-    else if (parts[0] === 'about') { key = 'about'; about(view); }
-    else { EC.pageHome(view); document.title = 'EC2 Study — EN 1992-1-1:2023'; }
+    // zone prefix: #/ec8/...  (legacy routes without prefix belong to EC2)
+    let z = null;
+    if (EC.CODES[parts[0]]) { z = parts[0]; parts = parts.slice(1); }
+    const T = t => document.title = t + ' · RC Eurocodes';
+    let key = 'hub';
+    if (parts[0] === 'calc' && EC.mod(parts[1])) {
+      const m = EC.mod(parts[1]); z = m.zone || 'ec2'; setZone(z);
+      key = 'calc/' + m.id; EC.store.set('lastcalc', m.id);
+      EC.renderCalc(view, m, parts[2] === 'learn' ? 'learn' : 'calc', qi >= 0 ? query : null);
+      if (query.mission) key = z + '/missions';
+      T(m.title.replace(/<[^>]+>/g, ''));
+    }
+    else if (parts[0] === 'library') { z = z || 'ec2'; setZone(z); key = z + '/library/' + (parts[1] || 'eq'); EC.pageLibrary(view, parts[1] || 'eq', null, z); T('Library ' + EC.CODES[z].short); }
+    else if (parts[0] === 'ref' && parts[1] && parts[2]) { z = z || 'ec2'; setZone(z); key = z + '/library/' + parts[1]; EC.pageLibrary(view, parts[1], decodeURIComponent(parts.slice(2).join('/')), z); }
+    else if (parts[0] === 'missions') { z = z || 'ec2'; setZone(z); key = z + '/missions'; EC.pageMissions(view, z); T('Missions ' + EC.CODES[z].short); }
+    else if (parts[0] === 'cards') { z = z || 'ec2'; setZone(z); key = z + '/cards'; EC.pageCards(view, z); T('Flashcards ' + EC.CODES[z].short); }
+    else if (parts[0] === 'read') { z = z || 'ec2'; setZone(z); key = z + '/read'; EC.pageRead(view, z, parts[1] ? decodeURIComponent(parts[1]) : null); T('Read ' + EC.CODES[z].short); }
+    else if (parts[0] === 'examples') { setZone('ec2'); key = 'examples'; EC.pageExamples(view); T('Worked examples'); }
+    else if (parts[0] === 'ex' && parts[1]) { setZone('ec2'); key = 'examples'; const id = decodeURIComponent(parts[1]); EC.pageExample(view, id, parts[2]); const e = EC.exById(id); T(e ? (e.n + ' ' + e.title).replace(/<[^>]+>/g, '') : 'Example'); }
+    else if (parts[0] === 'guide') { setZone('ec2'); key = 'guide'; EC.pageGuide(view); T('מדריך'); }
+    else if (parts[0] === 'about') { setZone(z); key = 'about'; about(view); T('About'); }
+    else if (z) { setZone(z); key = z; EC.pageZone(view, z); T('EN ' + EC.CODES[z].num); }
+    else { setZone(null); EC.pageHub(view); document.title = 'RC Eurocodes — EN 1990 · 1991 · 1992 · 1998'; }
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === key));
     document.body.dataset.page = key.split('/')[0];
   }
 
   function about(root) {
     root.innerHTML = `<article class="prose"><h1>Notes & sources</h1>
-      <p>Formulas, figures and tables are images extracted from <b>EN 1992-1-1:2023</b> (your licensed copy) and indexed by clause. The Hebrew guide (chapters 4–12) is included under “מדריך בעברית”; its formula links open the matching entry here.</p>
-      <h2>What the calculators assume</h2><ul>
-      <li>Recommended values of the NDPs: γ<sub>C</sub> = 1.5, γ<sub>S</sub> = 1.15, γ<sub>V</sub> = 1.4, k<sub>tc</sub> = 1.0, f<sub>ck,ref</sub> = 40 MPa, k<sub>E</sub> = 9500, ν = 0.5 for shear, k<sub>lb</sub> = 50, k<sub>ls</sub> = 1.2, ν<sub>part</sub> = 3.0. Check your National Annex (Israel: SI 1992 / NA) before using any result in practice.</li>
-      <li>Steel: bilinear with horizontal top branch, E<sub>s</sub> = 200 GPa.</li>
-      <li>Bending design: rectangular block 0.8x at f<sub>cd</sub> (Fig. 8.2 d); columns: parabola–rectangle (8.4) with the strain domains of Fig. 8.1.</li>
-      <li>Load-effect coefficients in the slab module (wL²/8, /11, /16) are textbook approximations, for study only.</li></ul>
+      <h2>Codes in this app</h2><ul>
+      <li><b>EN 1992-1-1:2023</b>: formulas, figures and tables extracted from the standard; Hebrew guide for chapters 4–12.</li>
+      <li><b>EN 1998-1:2004 with SI 413:2023</b> (Israel): sections 2–5 and Annexes A–B (the RC-relevant parts) plus the Israeli national provisions: the SI 413 spectrum (S<sub>S</sub>, S<sub>1</sub>, Z, F<sub>a</sub>, F<sub>v</sub>), site classes, importance classes and the Annex D values for each settlement.</li>
+      <li><b>EN 1990:2002 with SI 412 part 1.1:2023</b>: section 6, Annexes A1 and C, plus the Israeli RC load factors (SI 466-1, Tables 2.1–2.2).</li>
+      <li><b>EN 1991-1-1:2002 with SI 412 part 1.2:2023</b>: section 6, Annex A, plus the Israeli national annex tables NA.2–NA.5 and reductions NA.1–NA.2.</li></ul>
+      <p>Formulas are typeset in LaTeX (KaTeX) from the printed standards; tap “🖼 Original” to compare with the printed formula.</p>
+      <h2>What the EC2 calculators assume</h2><ul>
+      <li>Recommended values of the NDPs: γ<sub>C</sub> = 1.5, γ<sub>S</sub> = 1.15, γ<sub>V</sub> = 1.4, k<sub>tc</sub> = 1.0, f<sub>ck,ref</sub> = 40 MPa, k<sub>E</sub> = 9500, k<sub>lb</sub> = 50, k<sub>ls</sub> = 1.2, ν<sub>part</sub> = 3.0.</li>
+      <li>Bending design: rectangular block 0.8x at f<sub>cd</sub>; columns: parabola–rectangle with the strain domains of Fig. 8.1.</li></ul>
+      <h2>What the EC8 / EC0 / EC1 tools assume</h2><ul>
+      <li>Seismic action from SI 413 (3.2.2–3.2.6). In the design spectrum the plateau is taken as S<sub>e</sub>/q, continuous with formula (6.1) (see the note in the spectrum tool).</li>
+      <li>EN 1998-1 member rules are the 2004 text; where a tool needs a concrete resistance it uses simple EN 1992 expressions stated in its steps.</li></ul>
       <p class="muted">This is a learning tool. It is not a substitute for verified design software and engineering judgement.</p>
       <h2>Tips</h2><ul><li>Drag a value horizontally to scrub it, hold + / − to accelerate, tap the number to type.</li><li>All inputs are remembered per calculator. “Reset” restores the defaults.</li></ul></article>`;
   }
@@ -67,9 +100,10 @@
     if (btn) btn.onclick = () => EC.cacheAll(true);
   };
   EC.allImageUrls = function () {
-    const db = EC.DB(), u = [];
-    db.eq.forEach(e => u.push(EC.imgSrc(e.img)));
-    db.fig.concat(db.tab).forEach(e => (e.imgs || []).forEach(i => u.push(EC.imgSrc(i.src))));
+    const u = [];
+    EC.ZONES.forEach(zz => { const d = EC.DB(zz);
+      d.eq.forEach(e => u.push(EC.imgSrc(e.img)));
+      d.fig.concat(d.tab).forEach(e => (e.imgs || []).forEach(i => u.push(EC.imgSrc(i.src)))); });
     if (EC.examplePageUrls) EC.examplePageUrls().forEach(x => u.push(x));
     return u;
   };
@@ -95,7 +129,6 @@
 
   /* ---------------- boot ---------------- */
   document.addEventListener('DOMContentLoaded', () => {
-    buildNav();
     $('#menu').addEventListener('click', () => document.body.classList.toggle('nav-open'));
     $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
     const th = EC.store.get('theme', null); if (th) document.documentElement.dataset.theme = th;
