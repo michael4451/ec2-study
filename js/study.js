@@ -67,15 +67,13 @@
   /* ---------------- Reading ---------------- */
   EC.pageRead = function (root, z, id) {
     const list = readList(z);
-    if (z === 'ec2' && !id) {
-      root.innerHTML = codeHead(z, 'Read') + `<div class="read-list">
-        <a class="read-item" href="#/guide"><span class="ri-n">א</span><b>מדריך בעברית — chapters 4–12</b><em>Hebrew guide</em></a>
-        ${list.map((m, i) => `<a class="read-item" href="#/calc/${m.id}/learn"><span class="ri-n">${i + 1}</span><b>${EC.short(m)}</b><em>${m.group}</em></a>`).join('')}</div>`;
-      return;
-    }
-    const i = list.findIndex(r => r.id === id);
+    const i = id ? list.findIndex(r => r.id === id) : -1;
     if (i < 0) {
-      root.innerHTML = codeHead(z, 'Read') + `<div class="read-list">${list.map((r, k) => `<a class="read-item" href="#/${z}/read/${r.id}"><span class="ri-n">${r.ico || k + 1}</span><b>${r.title}</b><em>${r.min ? r.min + ' min' : ''}</em></a>`).join('')}</div>`;
+      const notes = z === 'ec2'
+        ? `<a class="read-item" href="#/guide"><span class="ri-n">א</span><b>מדריך בעברית — chapters 4–12</b><em>Hebrew guide</em></a>` + list.map((m, k) => `<a class="read-item" href="#/calc/${m.id}/learn"><span class="ri-n">${k + 1}</span><b>${EC.short(m)}</b><em>${m.group}</em></a>`).join('')
+        : list.map((r, k) => `<a class="read-item" href="#/${z}/read/${r.id}"><span class="ri-n">${r.ico || k + 1}</span><b>${r.title}</b><em>${r.min ? r.min + ' min' : ''}</em></a>`).join('');
+      root.innerHTML = codeHead(z, 'Read') + `<div class="std-slot"></div><h2 class="grp">📝 Study notes</h2><div class="read-list">${notes}</div>`;
+      if (EC.stdListHTML) EC.stdListHTML(z).then(h => { const sl = $('.std-slot', root); if (sl) sl.innerHTML = h; });
       return;
     }
     const r = list[i], prev = list[i - 1], next = list[i + 1];

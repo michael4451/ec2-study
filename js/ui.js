@@ -103,13 +103,17 @@
         <button class="x" data-close>✕</button></div>
       ${e.lead ? `<p class="lead">${esc(e.lead)}</p>` : ''}
       <div class="modal-imgs">${kind === 'eq' ? EC.eqHTML(e, '', true) : imgs.map(i => `<div class="paper"><img src="${EC.imgSrc(i.src)}"></div>`).join('')}</div>
+      <div class="modal-std"></div>
       <div class="modal-nav">
         <button class="btn" data-go="${idx - 1}" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
         <span class="muted">${idx + 1} / ${list.length}</span>
         <button class="btn" data-go="${idx + 1}" ${idx >= list.length - 1 ? 'disabled' : ''}>Next ›</button>
       </div></div>`;
     m.hidden = false;
+    const sp = EC.stdPage && EC.stdPage(e, z, kind);
+    if (sp) EC.pdfSlots().then(s => { const h = s.has(sp.slot) && EC.stdHref(z, sp.slot, sp.page); const box = $('.modal-std', m); if (h && box) box.innerHTML = `<a class="btn sm" href="${h}">📄 Show in the standard (p. ${sp.page})</a>`; });
     m.onclick = ev => {
+      if (ev.target.closest('.modal-std a')) { m.hidden = true; return; }
       if (ev.target === m || ev.target.closest('[data-close]')) { m.hidden = true; return; }
       const g = ev.target.closest('[data-go]');
       if (g) { const t = list[+g.dataset.go]; if (t) EC.showRef(kind, t.n, z); }

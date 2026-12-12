@@ -35,6 +35,7 @@
     $('#q-mi').href = `#/${zz}/missions`; $('#q-cards').href = `#/${zz}/cards`; $('#q-lib').href = `#/${zz}/library/eq`; $('#q-read').href = `#/${zz}/read`;
   }
 
+  EC.route = () => route();
   function route() {
     const h0 = location.hash.replace(/^#\/?/, '');
     const qi = h0.indexOf('?');
@@ -42,6 +43,7 @@
     const query = {};
     if (qi >= 0) h0.slice(qi + 1).split('&').forEach(kv => { const i = kv.indexOf('='); if (i > 0) query[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
     let parts = h.split('/');
+    if (EC.stdCleanup) EC.stdCleanup();
     const view = $('#view');
     document.body.classList.remove('nav-open');
     window.scrollTo(0, 0);
@@ -61,6 +63,7 @@
     else if (parts[0] === 'ref' && parts[1] && parts[2]) { z = z || 'ec2'; setZone(z); key = z + '/library/' + parts[1]; EC.pageLibrary(view, parts[1], decodeURIComponent(parts.slice(2).join('/')), z); }
     else if (parts[0] === 'missions') { z = z || 'ec2'; setZone(z); key = z + '/missions'; EC.pageMissions(view, z); T('Missions ' + EC.CODES[z].short); }
     else if (parts[0] === 'cards') { z = z || 'ec2'; setZone(z); key = z + '/cards'; EC.pageCards(view, z); T('Flashcards ' + EC.CODES[z].short); }
+    else if (parts[0] === 'std' && parts[1]) { z = z || 'ec2'; setZone(z); key = z + '/read'; EC.pageStd(view, z, decodeURIComponent(parts[1]), query); T('EN ' + EC.CODES[z].num + ' · ' + decodeURIComponent(parts[1])); }
     else if (parts[0] === 'read') { z = z || 'ec2'; setZone(z); key = z + '/read'; EC.pageRead(view, z, parts[1] ? decodeURIComponent(parts[1]) : null); T('Read ' + EC.CODES[z].short); }
     else if (parts[0] === 'examples') { setZone('ec2'); key = 'examples'; EC.pageExamples(view); T('Worked examples'); }
     else if (parts[0] === 'ex' && parts[1]) { setZone('ec2'); key = 'examples'; const id = decodeURIComponent(parts[1]); EC.pageExample(view, id, parts[2]); const e = EC.exById(id); T(e ? (e.n + ' ' + e.title).replace(/<[^>]+>/g, '') : 'Example'); }
@@ -73,6 +76,7 @@
   }
 
   function about(root) {
+    setTimeout(() => EC.stdManageHTML && EC.stdManageHTML().then(h => { const u = document.querySelector('.pdf-man'); if (u) u.innerHTML = h; }));
     root.innerHTML = `<article class="prose"><h1>Notes & sources</h1>
       <h2>Codes in this app</h2><ul>
       <li><b>EN 1992-1-1:2023</b>: formulas, figures and tables extracted from the standard; Hebrew guide for chapters 4–12.</li>
@@ -87,6 +91,7 @@
       <li>Seismic action from SI 413 (3.2.2–3.2.6). In the design spectrum the plateau is taken as S<sub>e</sub>/q, continuous with formula (6.1) (see the note in the spectrum tool).</li>
       <li>EN 1998-1 member rules are the 2004 text; where a tool needs a concrete resistance it uses simple EN 1992 expressions stated in its steps.</li></ul>
       <p class="muted">This is a learning tool. It is not a substitute for verified design software and engineering judgement.</p>
+      <h2>Standard PDFs on this device</h2><ul class="pdf-man"><li class="muted">…</li></ul>
       <h2>Tips</h2><ul><li>Drag a value horizontally to scrub it, hold + / − to accelerate, tap the number to type.</li><li>All inputs are remembered per calculator. “Reset” restores the defaults.</li></ul></article>`;
   }
 
