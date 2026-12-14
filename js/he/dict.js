@@ -9,7 +9,7 @@
     'RC Eurocodes': 'יורוקודים לבטון מזוין',
     'EN 1990 · 1991 · 1992 · 1998': 'EN 1990 · 1991 · 1992 · 1998',
     'Read': 'קריאה', 'Design missions': 'משימות תכן', 'Flashcards': 'כרטיסיות', 'Formulas': 'נוסחאות', 'Figures': 'איורים', 'Tables': 'טבלאות',
-    'Toggle theme': 'ערכת צבעים', 'Menu': 'תפריט',
+    'Toggle theme': 'ערכת צבעים', 'Help': 'עזרה', 'Menu': 'תפריט',
     '⌂ All codes': '⌂ כל התקנים', 'About': 'אודות', 'ⓘ Notes & sources': 'ⓘ הערות ומקורות', 'Notes & sources': 'הערות ומקורות',
     '🏠 Home': '🏠 בית', '📖 Read': '📖 קריאה', '🕹 Design missions': '🕹 משימות תכן', '🃏 Flashcards': '🃏 כרטיסיות', '∑ Formulas': '∑ נוסחאות', '◫ Figures': '◫ איורים', '▦ Tables': '▦ טבלאות',
     'Missions': 'משימות', 'Study': 'לימוד',
