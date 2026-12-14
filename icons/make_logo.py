@@ -1,8 +1,10 @@
-import math, sys, pymupdf as fitz
+import math, sys
 
 W = 512
+PAD = float(sys.argv[1]) if len(sys.argv) > 1 else 0   # extra margin for the maskable variant
 out = []
 A = out.append
+BG = '#0f2a4d'
 
 def star5(cx, cy, r, fill):
     pts = []
@@ -17,101 +19,86 @@ def tri(cx, cy, r, up):
     p = [(cx, cy - s * r), (cx + r * math.cos(math.pi / 6), cy + s * r / 2), (cx - r * math.cos(math.pi / 6), cy + s * r / 2)]
     return " ".join(f"{x:.2f},{y:.2f}" for x, y in p)
 
-FW, FH = 116, 80
+class Flag:
+    """Emoji-style flag: whole cloth ripples (one smooth wave), no pole."""
+    def __init__(self, x0, y0, w, h, amp, phase, tilt):
+        self.x0, self.y0, self.w, self.h, self.amp, self.ph, self.tilt = x0, y0, w, h, amp, phase, tilt
+    def dy(self, u):
+        return self.amp * math.sin(2 * math.pi * u + self.ph) + self.tilt * (u - 0.5)
+    def pt(self, u, v):   # u,v in 0..1 → canvas point
+        return self.x0 + u * self.w, self.y0 + v * self.h + self.dy(u)
+    def band(self, va, vb, fill, extra=''):
+        M = 64
+        top = [self.pt(k / M, va) for k in range(M + 1)]
+        bot = [self.pt(k / M, vb) for k in range(M, -1, -1)]
+        return f'<path d="M' + ' L'.join(f'{x:.2f},{y:.2f}' for x, y in top + bot) + f' Z" fill="{fill}" {extra}/>'
+    def slope_deg(self, u):
+        d = (self.dy(u + 0.01) - self.dy(u - 0.01)) / (0.02 * self.w)
+        return math.degrees(math.atan(d))
+    def shade(self, fid):
+        stops = []
+        for k in range(25):
+            u = k / 24
+            sl = math.cos(2 * math.pi * u + self.ph)
+            col, op = ('#ffffff', 0.18 * sl) if sl > 0 else ('#000000', -0.22 * sl)
+            stops.append(f'<stop offset="{u:.3f}" stop-color="{col}" stop-opacity="{op:.3f}"/>')
+        A(f'<defs><linearGradient id="{fid}" gradientUnits="userSpaceOnUse" x1="{self.x0}" y1="0" x2="{self.x0 + self.w}" y2="0">{"".join(stops)}</linearGradient></defs>')
+        A(self.band(0, 1, f'url(#{fid})'))
+    def shadow(self, dx, dyy, op):
+        A(f'<g transform="translate({dx},{dyy})" opacity="{op}">' + self.band(0, 1, '#000') + '</g>')
 
-def band(x0, y0, ya, yb, dy, fill):
-    M = 60
-    top = [(x0 + FW * k / M, y0 + ya + dy(k / M)) for k in range(M + 1)]
-    bot = [(x0 + FW * k / M, y0 + yb + dy(k / M)) for k in range(M, -1, -1)]
-    return f'<path d="M' + ' L'.join(f'{x:.2f},{y:.2f}' for x, y in top + bot) + f' Z" fill="{fill}"/>'
+A(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{W}" viewBox="{-PAD} {-PAD} {W + 2*PAD} {W + 2*PAD}">')
+A(f'<rect x="{-PAD}" y="{-PAD}" width="{W + 2*PAD}" height="{W + 2*PAD}" fill="{BG}"/>')
 
-def wavy_flag(kind, x0, y0, phase):
-    def dy(u):
-        return 7.5 * u * math.sin(2 * math.pi * (1.15 * u) + phase) + 4 * u * u
-    if kind == 'il':
-        b = '#0038b8'
-        A(band(x0, y0, 0, FH, dy, '#ffffff'))
-        A(band(x0, y0, 7, 18, dy, b))
-        A(band(x0, y0, FH - 18, FH - 7, dy, b))
-        u = 0.5; cy = y0 + FH / 2 + dy(u)
-        for up in (True, False):
-            A(f'<polygon points="{tri(x0 + FW/2, cy, 18, up)}" fill="none" stroke="{b}" stroke-width="4.2" transform="rotate({math.degrees(math.atan(7.5*2*math.pi*1.15*u*math.cos(2*math.pi*1.15*u+phase)/FW)):.1f} {x0+FW/2:.1f} {cy:.1f})"/>')
-    else:
-        A(band(x0, y0, 0, FH, dy, '#003399'))
-        for i in range(12):
-            a = i * math.pi / 6
-            sx = FW/2 + 25 * math.sin(a)
-            A(star5(x0 + sx, y0 + FH/2 - 25 * math.cos(a) + dy(sx / FW), 5.4, '#FFCC00'))
-    # shading
-    M = 60
-    topp = [(x0 + FW * k / M, y0 + dy(k / M)) for k in range(M + 1)]
-    path = 'M' + ' L'.join(f'{x:.2f},{y:.2f}' for x, y in topp) + ' L' + ' L'.join(f'{x:.2f},{y + FH:.2f}' for x, y in reversed(topp)) + ' Z'
-    stops = []
-    for k in range(21):
-        u = k / 20
-        sl = math.cos(2 * math.pi * 1.15 * u + phase) * min(1, u * 3)
-        col, op = ('#ffffff', 0.22 * sl) if sl > 0 else ('#000000', -0.30 * sl)
-        stops.append(f'<stop offset="{u:.2f}" stop-color="{col}" stop-opacity="{op:.3f}"/>')
-    A(f'<defs><linearGradient id="{kind}s" gradientUnits="userSpaceOnUse" x1="{x0}" y1="0" x2="{x0+FW}" y2="0">{"".join(stops)}</linearGradient></defs>')
-    A(f'<path d="{path}" fill="url(#{kind}s)"/>')
-
-A(f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{W}" viewBox="0 0 {W} {W}">')
-A('''<defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a8"/><stop offset="0.55" stop-color="#ffb37a"/><stop offset="1" stop-color="#f27d5b"/></linearGradient>
-<radialGradient id="sun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff6d8"/><stop offset="0.6" stop-color="#ffe7b0" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/></radialGradient>
-<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd0ff"/><stop offset="0.5" stop-color="#4d8fd6"/><stop offset="1" stop-color="#1f4f94"/></linearGradient>
-<linearGradient id="col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9ecf1"/><stop offset="1" stop-color="#b8c0cc"/></linearGradient>
-<linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3550"/><stop offset="1" stop-color="#151b2c"/></linearGradient>
-</defs>''')
-A(f'<rect width="{W}" height="{W}" fill="url(#sky)"/>')
-A('<circle cx="390" cy="300" r="150" fill="url(#sun)"/>')
-# distant skyline silhouettes
-A('<path d="M0 440 V352 h40 v-28 h34 v40 h30 v-62 h38 V440 Z" fill="#e7836a" opacity="0.75"/>')
-A('<path d="M512 440 V340 h-36 v-40 h-30 v52 h-28 v-30 h-30 V440 Z" fill="#e7836a" opacity="0.75"/>')
-
-# building
-bx0, bx1 = 150, 362
-top, base = 214, 440
-floors = 5
-fh = (base - top) / floors
-# glass
-A(f'<rect x="{bx0+6}" y="{top}" width="{bx1-bx0-12}" height="{base-top}" fill="url(#glass)"/>')
-# reflections
-A(f'<polygon points="{bx0+40},{top} {bx0+78},{top} {bx0+8},{base} {bx0+6},{base} {bx0+6},{top+150}" fill="#ffffff" opacity="0.16"/>')
-A(f'<polygon points="{bx0+100},{top} {bx0+118},{top} {bx0+60},{base} {bx0+42},{base}" fill="#ffffff" opacity="0.10"/>')
-# mullions
-for k in range(1, 6):
-    x = bx0 + 6 + k * (bx1 - bx0 - 12) / 6
-    A(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{base}" stroke="#1b3d70" stroke-width="2" opacity="0.6"/>')
-# columns
-for x in (bx0, (bx0 + bx1) / 2 - 7, bx1 - 14):
-    A(f'<rect x="{x:.1f}" y="{top}" width="14" height="{base-top}" fill="url(#col)"/>')
-# slabs (cantilevered edges)
-for k in range(floors + 1):
-    y = top + k * fh
-    A(f'<rect x="{bx0-10}" y="{y-5:.1f}" width="{bx1-bx0+20}" height="10" rx="2" fill="#f4f5f7"/>')
-    A(f'<rect x="{bx0-10}" y="{y+3:.1f}" width="{bx1-bx0+20}" height="2.5" fill="#aab3c0"/>')
-# roof parapet
-A(f'<rect x="{bx0-10}" y="{top-14}" width="{bx1-bx0+20}" height="10" rx="2" fill="#dfe3e9"/>')
+# ---- white line-art building (RC frame) ----
+L = 'stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" fill="none"'
+x0, x1, yt, yb = 124, 388, 232, 456
+floors, bays = 4, 3
+fh, bw = (yb - yt) / floors, (x1 - x0) / bays
+A(f'<g {L} stroke-width="9">')
+A(f'<rect x="{x0}" y="{yt}" width="{x1-x0}" height="{yb-yt}"/>')
+for k in range(1, floors):
+    A(f'<line x1="{x0-14}" y1="{yt+k*fh:.1f}" x2="{x1+14}" y2="{yt+k*fh:.1f}"/>')
+A(f'<line x1="{x0-14}" y1="{yt}" x2="{x1+14}" y2="{yt}"/>')
+for k in range(1, bays):
+    A(f'<line x1="{x0+k*bw:.1f}" y1="{yt}" x2="{x0+k*bw:.1f}" y2="{yb}"/>')
+A(f'<line x1="{x0-40}" y1="{yb}" x2="{x1+40}" y2="{yb}"/>')
+A('</g>')
+# windows (thin)
+A(f'<g {L} stroke-width="4" opacity="0.55">')
+for f in range(floors):
+    for b in range(bays):
+        if f == floors - 1 and b == 1:
+            continue
+        wx, wy = x0 + b * bw + 14, yt + f * fh + 12
+        A(f'<rect x="{wx:.1f}" y="{wy:.1f}" width="{bw-28:.1f}" height="{fh-24:.1f}" rx="3"/>')
+A('</g>')
 # entrance
-A(f'<rect x="{(bx0+bx1)/2-24}" y="{base-34}" width="48" height="34" fill="#18325e"/>')
-A(f'<rect x="{(bx0+bx1)/2-30}" y="{base-40}" width="60" height="7" rx="2" fill="#f4f5f7"/>')
-# ground
-A(f'<rect x="0" y="{base}" width="{W}" height="{W-base}" fill="url(#ground)"/>')
-A(f'<rect x="0" y="{base}" width="{W}" height="4" fill="#3c4766"/>')
-# small trees
-for tx in (110, 404):
-    A(f'<rect x="{tx-2}" y="{base-18}" width="4" height="18" fill="#3a2a22"/><circle cx="{tx}" cy="{base-26}" r="14" fill="#2f8f62"/><circle cx="{tx-5}" cy="{base-30}" r="6" fill="#47b07c"/>')
+A(f'<path d="M{x0+bw+18:.1f} {yb} V{yb-fh+12:.1f} H{x0+2*bw-18:.1f} V{yb}" {L} stroke-width="6"/>')
 
-# flagpoles on the roof
-poles = [(166, 'il', 0.0), (300, 'eu', 0.9)]
-for px, fid, ph in poles:
-    A(f'<rect x="{px-2.5}" y="58" width="5" height="{top-14-58}" fill="#d9dde3"/>')
-    A(f'<rect x="{px-2.5}" y="58" width="2" height="{top-14-58}" fill="#ffffff" opacity="0.7"/>')
-    A(f'<circle cx="{px}" cy="56" r="6" fill="#f2c94c"/>')
-    wavy_flag(fid, px + 2.5, 64, ph)
+# ---- flags: EU behind, Israel in front ----
+eu = Flag(48, 40, 236, 158, 11, 0.4, 8)
+eu.shadow(6, 8, 0.25)
+A(eu.band(0, 1, '#003399'))
+for i in range(12):
+    a = i * math.pi / 6
+    u = 0.5 + 0.235 * math.sin(a)
+    v = 0.5 - 0.35 * math.cos(a)
+    x, y = eu.pt(u, v)
+    A(star5(x, y, 12, '#FFCC00'))
+eu.shade('eus')
+
+il = Flag(204, 104, 240, 170, 11, 1.3, -6)
+il.shadow(7, 9, 0.35)
+A(il.band(0, 1, '#ffffff'))
+A(il.band(0.09, 0.23, '#0038b8'))
+A(il.band(0.77, 0.91, '#0038b8'))
+cx, cy = il.pt(0.5, 0.5)
+rot = il.slope_deg(0.5)
+for up in (True, False):
+    A(f'<polygon points="{tri(cx, cy, 37, up)}" fill="none" stroke="#0038b8" stroke-width="8" transform="rotate({rot:.1f} {cx:.1f} {cy:.1f})"/>')
+il.shade('ils')
+
 A('</svg>')
-
-svg = "\n".join(out)
-open('logo2.svg', 'w').write(svg)
+open(sys.argv[2] if len(sys.argv) > 2 else 'logo3.svg', 'w').write("\n".join(out))
 print('ok')
