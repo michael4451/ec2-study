@@ -1,5 +1,5 @@
 /* Service worker: offline cache. Bump VERSION when app files change. */
-const VERSION = 'ec2-v11';
+const VERSION = 'ec2-v12';
 const CORE = 'core-' + VERSION;
 const IMG = 'img-v1'; // images rarely change: separate, long-lived cache
 const CORE_FILES = [

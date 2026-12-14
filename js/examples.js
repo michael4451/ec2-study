@@ -162,7 +162,7 @@
       if (a === 'more-next' && ps.b < B.pages) { ps.b++; renderPages(); }
       if (a === 'zi') { ps.z = Math.min(250, ps.z + 25); zoom(); }
       if (a === 'zo') { ps.z = Math.max(50, ps.z - 25); zoom(); }
-      if (a === 'rev') { setCover(ps.cy + Math.max(60, window.innerHeight * 0.12)); const r = cover.getBoundingClientRect(); if (r.top > window.innerHeight - 80) window.scrollBy({ top: r.top - window.innerHeight * 0.6, behavior: 'smooth' }); }
+      if (a === 'rev') { setCover(ps.cy + Math.max(60, window.innerHeight * 0.12)); const r = cover.getBoundingClientRect(); if (r.top > window.innerHeight - 80) document.getElementById('view').scrollBy({ top: r.top - window.innerHeight * 0.6, behavior: 'smooth' }); }
       if (a === 'hide') setCover(ps.cy - Math.max(60, window.innerHeight * 0.12));
       save();
     });
@@ -264,7 +264,7 @@
       const pg = ev.target.closest('[data-pg]'); if (pg) { openPage(+pg.dataset.pg); return; }
       const b = ev.target.closest('[data-a]'); if (!b) return;
       const a = b.dataset.a;
-      if (a === 'reset') { s = { i: 0, res: {}, ans: {} }; save(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (a === 'reset') { s = { i: 0, res: {}, ans: {} }; save(); render(); document.getElementById('view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const li = b.closest('.tr-step'); if (!li) return;
       const k = +li.dataset.k, st = e.steps[k];
       if (a === 'check') {

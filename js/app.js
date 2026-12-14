@@ -46,7 +46,7 @@
     if (EC.stdCleanup) EC.stdCleanup();
     const view = $('#view');
     document.body.classList.remove('nav-open');
-    window.scrollTo(0, 0);
+    view.scrollTo(0, 0);
     // zone prefix: #/ec8/...  (legacy routes without prefix belong to EC2)
     let z = null;
     if (EC.CODES[parts[0]]) { z = parts[0]; parts = parts.slice(1); }

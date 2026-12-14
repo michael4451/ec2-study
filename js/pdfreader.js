@@ -151,13 +151,13 @@
       const el = en.target;
       if (en.isIntersecting) { vis.add(el); render(el); }
       else { vis.delete(el); const cv = el.querySelector('canvas'); if (cv) { cv.width = cv.height = 0; cv.remove(); } el._w = 0; }
-    }), { rootMargin: '1200px 0px' });
+    }), { root: document.getElementById('view'), rootMargin: '1200px 0px' });
     pages.forEach(el => io.observe(el));
     // page indicator
-    const io2 = new IntersectionObserver(ents => ents.forEach(en => { if (en.isIntersecting) pgLab.textContent = `p. ${+en.target.dataset.p - c.p0 + 1} / ${pages.length}`; }), { rootMargin: '-45% 0px -50% 0px' });
+    const io2 = new IntersectionObserver(ents => ents.forEach(en => { if (en.isIntersecting) pgLab.textContent = `p. ${+en.target.dataset.p - c.p0 + 1} / ${pages.length}`; }), { root: document.getElementById('view'), rootMargin: '-45% 0px -50% 0px' });
     pages.forEach(el => io2.observe(el));
     applyZoom();
-    const goPage = p => { const el = pages[p - c.p0]; if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110); };
+    const goPage = p => { const el = pages[p - c.p0]; if (el) { const sc = document.getElementById('view'); sc.scrollTo(0, el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 60); } };
     root.addEventListener('click', ev => {
       const t = ev.target;
       if (t.closest('[data-sec]')) { secs.hidden = !secs.hidden; return; }
