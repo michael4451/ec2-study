@@ -137,9 +137,11 @@
     $('#menu').addEventListener('click', () => document.body.classList.toggle('nav-open'));
     $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
     const th = EC.store.get('theme', null); if (th) document.documentElement.dataset.theme = th;
+    const barColor = () => { const c = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(); document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.setAttribute('content', c); m.removeAttribute('media'); }); };
+    barColor(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', barColor);
     $('#theme').addEventListener('click', () => {
       const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      const nx = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = nx; EC.store.set('theme', nx);
+      const nx = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = nx; EC.store.set('theme', nx); barColor();
     });
     window.addEventListener('hashchange', route);
     route();
