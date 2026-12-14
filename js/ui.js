@@ -135,7 +135,7 @@
   function numControl(p, state, onChange) {
     const el = document.createElement('div');
     el.className = 'prm';
-    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
+    el.innerHTML = `<div class="prm-top"><span class="lab">${EC.T(p.label)}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
       <div class="prm-ctl">
         <button class="pm" data-d="-1" aria-label="decrease">−</button>
         <div class="val" title="Drag left/right, tap to type"><span class="num"></span><span class="unit">${p.unit || ''}</span><span class="grip">⇆</span></div>
@@ -193,9 +193,9 @@
     el.className = 'prm sel';
     const opts = p.options.map(o => (typeof o === 'object' ? o : { v: o, t: String(o) }));
     const chips = opts.length <= (p.chipsMax || 5);
-    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
-      ${chips ? `<div class="seg">${opts.map(o => `<button data-v="${esc(o.v)}">${o.t}</button>`).join('')}</div>`
-              : `<div class="prm-ctl"><button class="pm" data-d="-1">‹</button><select>${opts.map(o => `<option value="${esc(o.v)}">${o.t}</option>`).join('')}</select><button class="pm" data-d="1">›</button></div>`}
+    el.innerHTML = `<div class="prm-top"><span class="lab">${EC.T(p.label)}</span>${p.sym ? `<span class="sym">${p.sym}</span>` : ''}${p.ref ? EC.expand(p.ref) : ''}</div>
+      ${chips ? `<div class="seg">${opts.map(o => `<button data-v="${esc(o.v)}">${EC.T(o.t)}</button>`).join('')}</div>`
+              : `<div class="prm-ctl"><button class="pm" data-d="-1">‹</button><select>${opts.map(o => `<option value="${esc(o.v)}">${EC.T(o.t)}</option>`).join('')}</select><button class="pm" data-d="1">›</button></div>`}
       ${p.help ? `<div class="help">${p.help}</div>` : ''}`;
     const vals = opts.map(o => String(o.v));
     const cast = v => (typeof opts[0].v === 'number' ? +v : v);
@@ -220,7 +220,7 @@
   function searchControl(p, state, onChange) {
     const el = document.createElement('div');
     el.className = 'prm sel';
-    el.innerHTML = `<div class="prm-top"><span class="lab">${p.label}</span>${p.ref ? EC.expand(p.ref) : ''}</div>
+    el.innerHTML = `<div class="prm-top"><span class="lab">${EC.T(p.label)}</span>${p.ref ? EC.expand(p.ref) : ''}</div>
       <div class="site-pick"><input type="search" dir="auto" autocomplete="off"><div class="site-list" hidden></div></div>
       <div class="help"></div>`;
     const inp = $('input', el), lst = $('.site-list', el), help = $('.help', el);
@@ -271,7 +271,7 @@
     tab = tab || 'calc';
     root.innerHTML = `
       <div class="page-head">
-        <div><div class="crumb"><a href="#/${mz}">${EC.CODES[mz].short}</a> · ${esc(m.group)}</div><h1>${m.title}</h1><p class="sub">${m.desc || ''}</p></div>
+        <div><div class="crumb"><a href="#/${mz}">${EC.CODES[mz].short}</a> · ${EC.T(m.group)}</div><h1>${EC.T(m.title)}</h1><p class="sub">${EC.T(m.desc || '')}</p></div>
         <div class="tabs">
           <button data-tab="calc">Calculate</button>
           <button data-tab="learn">Learn the method</button>
@@ -301,7 +301,7 @@
     const plist = $('.plist', root);
     const controls = [];
     m.params.forEach(p => {
-      if (p.section) { const h = document.createElement('div'); h.className = 'psec'; h.textContent = p.section; plist.appendChild(h); return; }
+      if (p.section) { const h = document.createElement('div'); h.className = 'psec'; h.innerHTML = EC.T(p.section); plist.appendChild(h); return; }
       const c = p.type === 'select' ? selControl(p, state, changed) : p.type === 'search' ? searchControl(p, state, changed) : numControl(p, state, changed);
       c.dataset.k = p.k; controls.push(c); plist.appendChild(c);
     });
@@ -325,30 +325,30 @@
       $('.results', root).innerHTML = (r.out || []).map(o => {
         const isQ = hide && o.q;
         return `<div class="res ${o.st || ''} ${o.big ? 'big' : ''}">
-          <span class="rl">${o.l}${o.ref ? ' ' + EC.expand(o.ref) : ''}</span>
+          <span class="rl">${EC.T(o.l)}${o.ref ? ' ' + EC.expand(o.ref) : ''}</span>
           ${isQ ? `<span class="qa"><input inputmode="decimal" data-q="${esc(o.l)}" placeholder="your answer" value="${esc((quiz.answers[o.l]) || '')}"><span class="u">${o.u || ''}</span><span class="qmark"></span></span>`
                 : `<span class="rv">${typeof o.v === 'number' ? EC.f(o.v, o.dp) : o.v}<span class="u">${o.u || ''}</span></span>`}
         </div>`;
       }).join('');
       $$('.results input[data-q]', root).forEach(inp => inp.addEventListener('input', () => { quiz.answers[inp.dataset.q] = inp.value; }));
       $('.checks', root).innerHTML = (r.checks || []).map(c => {
-        if (hide) return `<div class="chk"><div class="chk-l">${c.l}</div><div class="bar"><i style="width:0"></i></div><div class="chk-v">?</div></div>`;
+        if (hide) return `<div class="chk"><div class="chk-l">${EC.T(c.l)}</div><div class="bar"><i style="width:0"></i></div><div class="chk-v">?</div></div>`;
         const u = c.u; const ok = c.ok != null ? c.ok : u <= 1.0001;
         const pct = Math.min(100, Math.max(0, (u || 0) * 100));
-        return `<div class="chk ${ok ? 'ok' : 'bad'}"><div class="chk-l">${c.l}${c.ref ? ' ' + EC.expand(c.ref) : ''}</div>
+        return `<div class="chk ${ok ? 'ok' : 'bad'}"><div class="chk-l">${EC.T(c.l)}${c.ref ? ' ' + EC.expand(c.ref) : ''}</div>
           <div class="bar"><i style="width:${pct}%"></i>${u != null ? '<b class="one"></b>' : ''}</div>
-          <div class="chk-v">${c.txt || (u != null ? 'η = ' + EC.f(u, 2) : '')} ${ok ? '✓' : '✗'}</div></div>`;
+          <div class="chk-v">${EC.T(c.txt) || (u != null ? 'η = ' + EC.f(u, 2) : '')} ${ok ? '✓' : '✗'}</div></div>`;
       }).join('') || '<p class="muted">—</p>';
       const nc = $('.notes-card', root);
       nc.hidden = !(r.notes && r.notes.length);
-      $('.notes', root).innerHTML = (r.notes || []).map(n => `<p>${EC.expand(n)}</p>`).join('');
+      $('.notes', root).innerHTML = (r.notes || []).map(n => `<p>${EC.expand(EC.T(n))}</p>`).join('');
       const si = showImg.checked;
       $('.steps', root).innerHTML = hide ? '<li class="muted">Steps hidden during the challenge — solve it by hand, enter your answers above, then press <b>Check</b> or <b>Reveal</b>.</li>'
         : (r.steps || []).map(s => {
           const eqs = s.eq ? [].concat(s.eq).map(x => EC.splitZ(x, mz)) : [];
-          return `<li><div class="st-h">${s.h}${eqs.length ? ' <span class="eqs">' + eqs.map(([z, n]) => EC.eq(n, z)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
+          return `<li><div class="st-h">${EC.T(s.h)}${eqs.length ? ' <span class="eqs">' + eqs.map(([z, n]) => EC.eq(n, z)).join(' ') + '</span>' : ''}${s.refs ? ' ' + EC.expand(s.refs) : ''}</div>
             ${si && eqs.length ? `<div class="st-imgs">${eqs.map(([z, n]) => { const e = EC.find('eq', n, z); return e ? `<div class="mini" data-ref="${z}:eq:${n}">${EC.eqHTML(e, `width:${Math.min(e.w * 0.6, 520)}px`)}</div>` : ''; }).join('')}</div>` : ''}
-            <div class="st-b">${EC.expand(s.html || '')}</div></li>`;
+            <div class="st-b">${EC.expand(EC.T(s.html || ''))}</div></li>`;
         }).join('');
       root._last = r;
       if (mctl) mctl.onUpdate(r);
@@ -405,7 +405,7 @@
       $$('.tabs button', root).forEach(b => b.classList.toggle('on', b.dataset.tab === t));
       $('[data-pane=calc]', root).hidden = t !== 'calc';
       learn.hidden = t !== 'learn';
-      if (t === 'learn' && !learn.innerHTML) learn.innerHTML = `<article class="prose">${EC.expand(m.learn || '<p>No notes.</p>')}</article>`;
+      if (t === 'learn' && !learn.innerHTML) learn.innerHTML = `<article class="prose">${EC.expand((EC.isHe && EC.isHe() && EC.HE.learn[m.id]) || m.learn || '<p>No notes.</p>')}</article>`;
     };
     $$('.tabs button', root).forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); history.replaceState(null, '', '#/calc/' + m.id + (b.dataset.tab === 'learn' ? '/learn' : '')); }));
     setTab(tab);

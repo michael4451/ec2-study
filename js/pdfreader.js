@@ -81,12 +81,14 @@
       const msg = inp.closest('.pdf-load').querySelector('.pl-msg');
       inp.addEventListener('change', async () => {
         const r = await addFiles([...inp.files], t => msg.textContent = t);
-        msg.innerHTML = (r.done.length ? '✓ ' + r.done.join(', ') : '') + (r.bad.length ? `<br><span class="bad">Not recognised: ${esc(r.bad.join(', '))}</span>` : '');
+        msg.innerHTML = (r.done.length ? '✓ ' + r.done.join(', ') : '') + (r.bad.length ? `<br><span class="bad">${EC.isHe && EC.isHe() ? 'לא זוהה' : 'Not recognised'}: ${esc(r.bad.join(', '))}</span>` : '');
         if (r.done.length && after) after();
       });
     });
     return `<div class="pdf-load card"><b>📄 Read the standard itself</b>
-      <p class="muted small">Pick the PDF${z ? '' : 's'} from Files (OneDrive works). ${z === 'ec2' ? 'EN-1992-1-1.pdf and the Israeli introduction. ' : z ? esc(SLOTS[z]) + '. ' : 'You can select all of them at once. '}They stay on this device only and work offline.</p>
+      <p class="muted small">${EC.isHe && EC.isHe()
+        ? `בחר את קובץ ה-PDF מ-Files (גם OneDrive עובד). ${z === 'ec2' ? 'EN-1992-1-1.pdf והמבוא הישראלי. ' : z ? '<span dir="ltr">' + esc(SLOTS[z]) + '</span>. ' : 'אפשר לבחור את כולם בבת אחת. '}הקבצים נשמרים רק במכשיר הזה ועובדים גם בלי רשת.`
+        : `Pick the PDF${z ? '' : 's'} from Files (OneDrive works). ${z === 'ec2' ? 'EN-1992-1-1.pdf and the Israeli introduction. ' : z ? esc(SLOTS[z]) + '. ' : 'You can select all of them at once. '}They stay on this device only and work offline.`}</p>
       <label class="btn acc">Choose PDF files<input id="${id}" type="file" accept="application/pdf" multiple hidden></label><div class="pl-msg small"></div></div>`;
   };
 

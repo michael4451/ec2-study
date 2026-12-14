@@ -29,7 +29,7 @@
     EC.curZone = z || 'ec2';
     if (navZone !== z) buildNav(z);
     const c = z && EC.CODES[z];
-    $('.brand span').innerHTML = c ? `EN ${c.num} <small>${c.name}</small>` : `RC Eurocodes <small>EN 1990 · 1991 · 1992 · 1998</small>`;
+    $('.brand span').innerHTML = c ? `EN ${c.num} <small data-notr>${EC.isHe() ? ({ ec0: 'יסודות התכן', ec1: 'עומסים', ec2: 'מבני בטון', ec8: 'רעידות אדמה' })[z] || c.name : c.name}</small>` : `RC Eurocodes <small>EN 1990 · 1991 · 1992 · 1998</small>`;
     document.documentElement.dataset.zone = z || 'hub';
     const zz = z || 'ec2';
     $('#q-mi').href = `#/${zz}/missions`; $('#q-cards').href = `#/${zz}/cards`; $('#q-lib').href = `#/${zz}/library/eq`; $('#q-read').href = `#/${zz}/read`;
@@ -139,6 +139,7 @@
     const th = EC.store.get('theme', null); if (th) document.documentElement.dataset.theme = th;
     const barColor = () => { const c = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(); document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.setAttribute('content', c); m.removeAttribute('media'); }); };
     barColor(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', barColor);
+    const lb = $('#lang'); if (lb) { lb.textContent = EC.isHe() ? 'EN' : 'עב'; lb.addEventListener('click', () => EC.setLang(EC.isHe() ? 'en' : 'he')); }
     $('#theme').addEventListener('click', () => {
       const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       const nx = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = nx; EC.store.set('theme', nx); barColor();

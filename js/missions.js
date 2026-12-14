@@ -186,10 +186,10 @@
   const passes = c => (c.ok != null ? c.ok : c.u <= 1.0001);
   function condItems(ms, r) {
     const cs = r.checks || [];
-    if (ms.cond === 'all') return cs.map((c, i) => ({ l: strip(c.l), ok: passes(c), u: c.u }));
+    if (ms.cond === 'all') return cs.map((c, i) => ({ l: strip(EC.T(c.l)), ok: passes(c), u: c.u }));
     return ms.cond.map(c => {
-      if (typeof c === 'number') { const k = cs[c]; return k ? { l: strip(k.l), ok: passes(k), u: k.u } : { l: '?', ok: false }; }
-      if (c.i != null) { const k = cs[c.i]; return k ? { l: strip(k.l), ok: k.u <= 1.0001, u: k.u } : { l: '?', ok: false }; }
+      if (typeof c === 'number') { const k = cs[c]; return k ? { l: strip(EC.T(k.l)), ok: passes(k), u: k.u } : { l: '?', ok: false }; }
+      if (c.i != null) { const k = cs[c.i]; return k ? { l: strip(EC.T(k.l)), ok: k.u <= 1.0001, u: k.u } : { l: '?', ok: false }; }
       const a = outVal(r, c.out), lim = c.le != null ? c.le : c.ge;
       const b = typeof lim === 'number' ? lim : outVal(r, lim);
       const ok = c.le != null ? a <= b + 1e-9 : a >= b - 1e-9;
@@ -260,7 +260,14 @@
     if (g.type === 'band') return { ok: v >= g.lo - 1e-9 && v <= g.hi + 1e-9, safe: true, items, v };
   }
   const goalText = (m, ms) => {
-    const g = ms.goal, lab = k => strip((prm(m, k) || {}).label || k);
+    const g = ms.goal, lab = k => strip(EC.T((prm(m, k) || {}).label || k));
+    if (EC.isHe && EC.isHe()) {
+      if (g.type === 'min') return `מזער את <b>${lab(g.k)}</b> כשכל תנאי ✓`;
+      if (g.type === 'max') return `הגדל את <b>${lab(g.k)}</b> כשכל תנאי ✓`;
+      if (g.type === 'minout') return `מזער את <b dir="ltr">${g.out}</b> כשכל תנאי ✓`;
+      if (g.type === 'target') return `הבא את <b dir="ltr">${g.out}</b> ל-<b>${g.v}</b> (±${g.tol})`;
+      if (g.type === 'band') return `הבא את הניצול η של בדיקה ${g.i + 1} (ראה בדיקות) לתחום <b>${g.lo}</b>–<b>${g.hi}</b>, כשכל הבדיקות ✓`;
+    }
     if (g.type === 'min') return `Minimise <b>${lab(g.k)}</b> while every condition is ✓`;
     if (g.type === 'max') return `Maximise <b>${lab(g.k)}</b> while every condition is ✓`;
     if (g.type === 'minout') return `Minimise <b>${g.out}</b> while every condition is ✓`;
@@ -299,15 +306,15 @@
       drawBar(); ctx.recompute();
     }
     function vary() {
-      return Object.keys(ms.vary || {}).map(k => { const p = prm(m, k); const v = state[k]; const o = p.type === 'select' ? (p.options.find(o => (typeof o === 'object' ? o.v : o) == v) || {}).t || v : v; return `${strip(p.label)} = <b>${o}${p.unit ? ' ' + p.unit : ''}</b>`; }).join(' · ');
+      return Object.keys(ms.vary || {}).map(k => { const p = prm(m, k); const v = state[k]; const o = p.type === 'select' ? (p.options.find(o => (typeof o === 'object' ? o.v : o) == v) || {}).t || v : v; return `${strip(EC.T(p.label))} = <b>${o}${p.unit ? ' ' + p.unit : ''}</b>`; }).join(' · ');
     }
     function drawBar() {
       const st = stats()[ms.id];
       qb.hidden = false; qb.classList.add('mission');
-      qb.innerHTML = `<div class="mi-head"><b>🎯 Mission · ${ms.title}</b> <span class="mi-lvl">${'●'.repeat(ms.lvl)}${'○'.repeat(3 - ms.lvl)}</span>${st && st.stars ? `<span class="mi-stars">${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)}</span>` : ''}</div>
-        <div class="mi-story">${ms.story}</div>
-        ${ms.vary ? `<div class="mi-case">This case: ${vary()}</div>` : ''}
-        <div class="mi-goal">Goal: ${goalText(m, ms)}</div>
+      qb.innerHTML = `<div class="mi-head"><b>🎯 ${EC.isHe() ? 'משימה' : 'Mission'} · ${EC.mT(ms, 'title')}</b> <span class="mi-lvl">${'●'.repeat(ms.lvl)}${'○'.repeat(3 - ms.lvl)}</span>${st && st.stars ? `<span class="mi-stars">${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)}</span>` : ''}</div>
+        <div class="mi-story">${EC.mT(ms, 'story')}</div>
+        ${ms.vary ? `<div class="mi-case">${EC.isHe() ? 'המקרה הזה:' : 'This case:'} ${vary()}</div>` : ''}
+        <div class="mi-goal">${EC.isHe() ? 'מטרה:' : 'Goal:'} ${goalText(m, ms)}</div>
         <div class="mi-ctl plist"></div>
         <div class="mi-live"></div>
         <div class="row-btns"><button class="btn sm acc" data-mi="submit">✔ Submit</button><button class="btn sm" data-mi="hint">💡 Hint</button><button class="btn sm" data-mi="new">🔀 New case</button><button class="btn sm" data-mi="solve">👁 Show solution</button><a class="btn sm" href="#/${m.zone || 'ec2'}/missions">✕ Missions</a></div>
@@ -325,9 +332,9 @@
       }
       if (g.type === 'band') {
         const c = (r.checks || [])[g.i], u = c ? c.u : 0, pos = x => Math.max(0, Math.min(100, x / 1.3 * 100));
-        gauge = `<div class="mi-gauge"><div class="mi-band" style="left:${pos(g.lo)}%;width:${pos(g.hi) - pos(g.lo)}%"></div><i style="left:${pos(u)}%"></i></div><div class="small">${c ? strip(c.l) : ''}: η = <b>${EC.f(u, 2)}</b> → target ${g.lo}–${g.hi}</div>`;
+        gauge = `<div class="mi-gauge"><div class="mi-band" style="left:${pos(g.lo)}%;width:${pos(g.hi) - pos(g.lo)}%"></div><i style="left:${pos(u)}%"></i></div><div class="small">${c ? strip(EC.T(c.l)) : ''}: η = <b>${EC.f(u, 2)}</b> → target ${g.lo}–${g.hi}</div>`;
       }
-      const cur = ms.free.map(k => { const p = prm(m, k); const v = state[k]; const t = p.type === 'select' ? ((p.options.find(o => (typeof o === 'object' ? o.v : o) == v) || {}).t || v) : v + (p.unit ? ' ' + p.unit : ''); return `${p.sym || strip(p.label)} = <b>${t}</b>`; }).join(' · ');
+      const cur = ms.free.map(k => { const p = prm(m, k); const v = state[k]; const t = p.type === 'select' ? ((p.options.find(o => (typeof o === 'object' ? o.v : o) == v) || {}).t || v) : v + (p.unit ? ' ' + p.unit : ''); return `${p.sym || strip(EC.T(p.label))} = <b>${t}</b>`; }).join(' · ');
       box.innerHTML = `${gauge}<div class="mi-now">Now: ${cur}</div>
         <div class="mi-conds">${items.map(x => `<span class="mi-c ${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✗'} ${esc(x.l)}${x.u != null && isFinite(x.u) ? ` <small>η ${EC.f(x.u, 2)}</small>` : ''}</span>`).join('')}</div>`;
     }
@@ -335,16 +342,16 @@
       const b = ev.target.closest('[data-mi]'); if (!b) return;
       const a = b.dataset.mi, msg = $('.mi-msg', qb);
       if (a === 'new') { newVariant(); return; }
-      if (a === 'hint') { hints++; msg.innerHTML = `💡 ${ms.hint}${hints >= 2 && best && (ms.goal.type === 'min' || ms.goal.type === 'max') ? `<br>💡 The answer lies between <b>${EC.f(best.v * 0.85, 0)}</b> and <b>${EC.f(best.v * 1.15, 0)}</b>.` : ''}`; return; }
+      if (a === 'hint') { hints++; msg.innerHTML = `💡 ${EC.mT(ms, 'hint')}${hints >= 2 && best && (ms.goal.type === 'min' || ms.goal.type === 'max') ? `<br>💡 The answer lies between <b>${EC.f(best.v * 0.85, 0)}</b> and <b>${EC.f(best.v * 1.15, 0)}</b>.` : ''}`; return; }
       if (a === 'solve') {
         if (!best) return; Object.assign(state, best.s); applyTie(ms, state); controls.forEach(c => c._refresh()); ctx.recompute(); shown = true;
-        msg.innerHTML = `<b>Solution:</b> ${ms.free.map(k => `${strip(prm(m, k).label)} = <b>${best.s[k]}</b>`).join(', ')}. ${ms.learn}`;
+        msg.innerHTML = `<b>Solution:</b> ${ms.free.map(k => `${strip(EC.T(prm(m, k).label))} = <b>${best.s[k]}</b>`).join(', ')}. ${EC.mT(ms, 'learn')}`;
         return;
       }
       if (a === 'submit') {
         tries++;
         const r = m.compute(Object.assign({}, state)), j = judge(m, ms, r, state, best);
-        if (!j.safe) { msg.innerHTML = `<span class="bad">✗ Not yet: ${j.items.filter(x => !x.ok).map(x => esc(x.l)).join(', ')} fails.</span>`; return; }
+        if (!j.safe) { msg.innerHTML = `<span class="bad">${EC.isHe() ? '✗ עדיין לא: נכשל — ' : '✗ Not yet: '}${j.items.filter(x => !x.ok).map(x => esc(x.l)).join(', ')}${EC.isHe() ? '' : ' fails.'}</span>`; return; }
         if (!j.ok) {
           const g = ms.goal;
           msg.innerHTML = g.type === 'target' ? '<span class="warn">Close, but not on target yet. Keep adjusting.</span>'
@@ -356,7 +363,7 @@
         const all = stats(); const prev = all[ms.id] || { stars: 0, done: 0 };
         all[ms.id] = { stars: Math.max(prev.stars, stars), done: prev.done + 1 }; EC.store.set('missions', all);
         solved = true;
-        msg.innerHTML = `<div class="mi-win">${shown ? '✓ Correct (solution was shown, no stars).' : `🎉 Mission complete! ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`}</div><p>${ms.learn}</p>
+        msg.innerHTML = `<div class="mi-win">${shown ? '✓ Correct (solution was shown, no stars).' : `🎉 Mission complete! ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`}</div><p>${EC.mT(ms, 'learn')}</p>
           <div class="row-btns"><button class="btn sm acc" data-mi="new">🔀 Try another case</button>${nextLink()}</div>`;
       }
     };
@@ -384,7 +391,7 @@
       ${total ? '' : '<p class="muted">No missions for this code yet.</p>'}
       ${groups.map(g => `<section><h2 class="grp">${g.name}</h2><div class="tiles">${g.list.map(ms => {
         const s = st[ms.id]; return `<a class="tile mi-tile" href="#/calc/${ms.calc}?mission=${ms.id}"><div class="ex-top"><span class="ex-n">${'●'.repeat(ms.lvl)}${'○'.repeat(3 - ms.lvl)}</span><span class="mi-stars">${s ? '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars) : '☆☆☆'}</span></div>
-          <b>${ms.title}</b><em class="mi-calc">${EC.short(EC.mod(ms.calc))}</em></a>`;
+          <b>${EC.mT(ms, 'title')}</b><em class="mi-calc">${EC.short(EC.mod(ms.calc))}</em></a>`;
       }).join('')}</div></section>`).join('')}`;
   };
   EC.missionCount = z => M.filter(ms => { const mod = EC.mod(ms.calc); return mod && (mod.zone || 'ec2') === z; }).length;
