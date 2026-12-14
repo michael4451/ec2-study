@@ -21,7 +21,7 @@
     const card = z => {
       const c = EC.CODES[z], db = EC.DB(z), n = mods(z).length;
       return `<a class="code-card cc-${z}" href="#/${z}">
-        <div class="cc-top"><span class="cc-ico">${c.ico}</span><span class="cc-num">EN ${c.num}</span>${z !== 'ec2' ? '<span class="il-tag">🇮🇱 SI</span>' : ''}</div>
+        <div class="cc-top"><span class="cc-ico">${c.ico}</span><span class="cc-num">EN ${c.num}</span><span class="il-tag">🇮🇱 SI</span></div>
         <div class="cc-name">${c.name}</div>
         <div class="cc-stats"><span><b>${n}</b> tools</span><span><b>${db.eq.length}</b> formulas</span><span><b>${db.fig.length + db.tab.length}</b> fig/tab</span><span><b>${readList(z).length}</b> reads</span></div>
         <div class="cc-prog"><i style="width:${Math.min(100, 100 * mastered(z) / Math.max(1, db.eq.length))}%"></i></div></a>`;

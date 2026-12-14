@@ -25,7 +25,7 @@
   EC.CODES = {
     ec0: { k: 'ec0', num: '1990', short: 'EC0', name: 'Basis of design', full: 'EN 1990:2002 + SI 412-1.1:2023', ico: '⚖', core: ['IL', '6', 'A1'] },
     ec1: { k: 'ec1', num: '1991', short: 'EC1', name: 'Actions on structures', full: 'EN 1991-1-1:2002 + SI 412-1.2:2023', ico: '⬇', core: ['IL', '6'] },
-    ec2: { k: 'ec2', num: '1992', short: 'EC2', name: 'Concrete structures', full: 'EN 1992-1-1:2023', ico: '🧱', core: ['5', '6', '7', '8', '9', '11', '12'] },
+    ec2: { k: 'ec2', num: '1992', short: 'EC2', name: 'Concrete structures', full: 'EN 1992-1-1:2023 + SI 466-1:2026', ico: '🧱', core: ['5', '6', '7', '8', '9', '11', '12'] },
     ec8: { k: 'ec8', num: '1998', short: 'EC8', name: 'Earthquake resistance', full: 'EN 1998-1:2004 + SI 413:2023', ico: '〰', core: ['IL', '3', '4', '5'] }
   };
   EC.ZONES = ['ec0', 'ec1', 'ec2', 'ec8'];
