@@ -88,15 +88,15 @@ for i in range(12):
     A(star5(x, y, 12, '#FFCC00'))
 eu.shade('eus')
 
-il = Flag(204, 104, 240, 170, 11, 1.3, -6)
+il = Flag(204, 104, 234, 170, 11, 1.3, -6)
 il.shadow(7, 9, 0.35)
 A(il.band(0, 1, '#ffffff'))
-A(il.band(0.09, 0.23, '#0038b8'))
-A(il.band(0.77, 0.91, '#0038b8'))
+A(il.band(15/160, 40/160, '#0038b8'))
+A(il.band(120/160, 145/160, '#0038b8'))
 cx, cy = il.pt(0.5, 0.5)
 rot = il.slope_deg(0.5)
 for up in (True, False):
-    A(f'<polygon points="{tri(cx, cy, 37, up)}" fill="none" stroke="#0038b8" stroke-width="8" transform="rotate({rot:.1f} {cx:.1f} {cy:.1f})"/>')
+    A(f'<polygon points="{tri(cx, cy, 25, up)}" fill="none" stroke="#0038b8" stroke-width="5.8" transform="rotate({rot:.1f} {cx:.1f} {cy:.1f})"/>')
 il.shade('ils')
 
 A('</svg>')
